@@ -1,0 +1,75 @@
+// api/profileApi.js
+import { client } from "./apolloApi.js";
+import { PROFILE_QUERY } from "../graphql-queries/profileQuery";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+
+function authHeaders(extra = {}) {
+  const token = localStorage.getItem("accessToken");
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
+}
+
+async function handleResponse(res) {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = body?.message ?? `요청 실패 (${res.status})`;
+    throw new Error(message);
+  }
+  return body?.data;
+}
+
+export async function fetchProfile() {
+  const { data } = await client.query({
+    query: PROFILE_QUERY,
+    fetchPolicy: "network-only",
+  });
+  return data.profile;
+}
+
+// ---- 4 API cập nhật profile theo từng nhóm ----
+
+export async function uploadAvatar(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${API_BASE_URL}/profile/avatar`, {
+    method: "POST",
+    headers: authHeaders(), // KHÔNG set Content-Type, để browser tự set boundary cho multipart
+    body: formData,
+  });
+
+  return handleResponse(res); // -> string: URL avatar mới
+}
+
+export async function updateInfo({ firstName, lastName }) {
+  const res = await fetch(`${API_BASE_URL}/profile/info`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ firstName, lastName }),
+  });
+
+  return handleResponse(res); // -> string message
+}
+
+export async function updateVisa({ visa, visaExpire }) {
+  const res = await fetch(`${API_BASE_URL}/profile/visa`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ visa, visaExpire }), // visaExpire dạng "YYYY-MM-DD"
+  });
+
+  return handleResponse(res);
+}
+
+export async function updateStudy({ topikLevel, topikExpire, gpa }) {
+  const res = await fetch(`${API_BASE_URL}/profile/study`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ topikLevel, topikExpire, gpa }),
+  });
+
+  return handleResponse(res);
+}

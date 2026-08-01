@@ -1,0 +1,678 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  fetchProfile,
+  uploadAvatar,
+  updateInfo,
+  updateVisa,
+  updateStudy,
+} from "../api/profileApi";
+
+/**
+ * ProfileSettingPage.jsx
+ * -----------------------------------------------------------------------
+ * Trang cài đặt / xem hồ sơ học viên — điều hướng tới từ HomePage
+ * (link "프로필 편집" -> /profile-setting).
+ *
+ * CẬP NHẬT: đã nối 4 API chỉnh sửa theo từng nhóm
+ *   - POST  /profile/avatar (multipart)
+ *   - PATCH /profile/info   (firstName, lastName)
+ *   - PATCH /profile/visa   (visa, visaExpire)
+ *   - PATCH /profile/study  (topikLevel, topikExpire, gpa)
+ *
+ * Mỗi khối có nút "수정" riêng, bấm vào sẽ chuyển sang form chỉnh sửa
+ * chỉ cho khối đó, lưu xong tự refetch lại profile (trừ avatar, cập nhật
+ * ngay từ response vì API trả thẳng URL mới).
+ *
+ * Theo đúng yêu cầu bảo mật: KHÔNG hiển thị password, email, phone, role,
+ * isBlocked, enabled, createdAt tại đây.
+ * -----------------------------------------------------------------------
+ */
+
+const VISA_LABELS = {
+  D_4_1: "D-4-1 · 한국어연수",
+  D_4_2: "D-4-2 · 외국어연수",
+  D_2_1: "D-2-1 · 전문학사과정",
+  D_2_2: "D-2-2 · 학사과정",
+  D_2_3: "D-2-3 · 석사과정",
+  D_2_4: "D-2-4 · 박사과정",
+  D_2_5: "D-2-5 · 연구과정",
+  D_2_6: "D-2-6 · 교환학생",
+  D_2_7: "D-2-7 · 일·학습 연계 유학",
+  OTHER: "기타",
+};
+
+const TOPIK_LABELS = {
+  LEVEL_1: "TOPIK I · 1급",
+  LEVEL_2: "TOPIK I · 2급",
+  LEVEL_3: "TOPIK II · 3급",
+  LEVEL_4: "TOPIK II · 4급",
+  LEVEL_5: "TOPIK II · 5급",
+  LEVEL_6: "TOPIK II · 6급",
+};
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const target = new Date(dateStr);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.round((target - today) / 86400000);
+}
+
+// Hồ sơ có thể trả về fullName gộp sẵn hoặc firstName/lastName riêng.
+// Hàm này chuẩn hoá để form chỉnh sửa luôn có 2 field tách rời.
+function splitName(user) {
+  if (user.firstName != null || user.lastName != null) {
+    return { firstName: user.firstName ?? "", lastName: user.lastName ?? "" };
+  }
+  const parts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  return {
+    firstName: parts.slice(1).join(" "),
+    lastName: parts[0] ?? "",
+  };
+}
+
+// ---------- Icons (inline SVG, không phụ thuộc thư viện ngoài) ----------
+const Icon = {
+  arrowLeft: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path
+        d="M19 12H5M11 6l-6 6 6 6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  visa: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18" strokeLinecap="round" />
+      <path d="M6.5 14h4" strokeLinecap="round" />
+    </svg>
+  ),
+  chart: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M4 20V10M12 20V4M20 20v-7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  pencil: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path
+        d="M4 20h4l10.5-10.5a2 2 0 0 0 0-2.83l-1.17-1.17a2 2 0 0 0-2.83 0L4 16v4Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  camera: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path
+        d="M4 8h3l2-2h6l2 2h3v11H4V8Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="13" r="3.2" />
+    </svg>
+  ),
+};
+
+// Nút "수정 / 저장 / 취소" dùng chung cho 3 khối info/visa/study
+function EditControls({ editing, saving, onEdit, onSave, onCancel }) {
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={onEdit}
+        className="flex items-center gap-1 rounded-full border border-[#E3DAC4] px-3 py-1 text-xs font-medium text-[#1F2A44] hover:bg-[#F7F3EA]"
+      >
+        <Icon.pencil className="h-3 w-3" /> 수정
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={saving}
+        className="rounded-full border border-[#E3DAC4] px-3 py-1 text-xs font-medium text-[#8B8471] hover:bg-[#F7F3EA] disabled:opacity-50"
+      >
+        취소
+      </button>
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={saving}
+        className="rounded-full bg-[#1F2A44] px-3 py-1 text-xs font-medium text-white hover:bg-[#2C3B5C] disabled:opacity-50"
+      >
+        {saving ? "저장 중..." : "저장"}
+      </button>
+    </div>
+  );
+}
+
+export default function ProfileSettingPage() {
+  const [profile, setProfile] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  // --- Avatar upload ---
+  const fileInputRef = useRef(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState(null);
+
+  // --- Info (tên) ---
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [infoForm, setInfoForm] = useState({ firstName: "", lastName: "" });
+  const [infoSaving, setInfoSaving] = useState(false);
+  const [infoError, setInfoError] = useState(null);
+
+  // --- Visa ---
+  const [editingVisa, setEditingVisa] = useState(false);
+  const [visaForm, setVisaForm] = useState({ visa: "", visaExpire: "" });
+  const [visaSaving, setVisaSaving] = useState(false);
+  const [visaError, setVisaError] = useState(null);
+
+  // --- Study (TOPIK + GPA) ---
+  const [editingStudy, setEditingStudy] = useState(false);
+  const [studyForm, setStudyForm] = useState({
+    topikLevel: "",
+    topikExpire: "",
+    gpa: "",
+  });
+  const [studySaving, setStudySaving] = useState(false);
+  const [studyError, setStudyError] = useState(null);
+
+  function loadProfile() {
+    setIsLoading(true);
+    setLoadError(null);
+
+    return fetchProfile()
+      .then((data) => {
+        setProfile(data);
+        return data;
+      })
+      .catch((err) => {
+        setLoadError(err.message ?? "정보를 불러오지 못했습니다");
+      })
+      .finally(() => setIsLoading(false));
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProfile()
+      .then((data) => {
+        if (!cancelled) setProfile(data);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setLoadError(err.message ?? "정보를 불러오지 못했습니다");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const user = profile ?? {};
+
+  const nameParts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  const initials =
+    nameParts.length > 0
+      ? (
+          nameParts[0][0] + (nameParts[nameParts.length - 1]?.[0] ?? "")
+        ).toUpperCase()
+      : "?";
+
+  const visaDday = daysUntil(user.visaExpire);
+  const topikDday = daysUntil(user.topikExpire);
+
+  // ---------------- Avatar ----------------
+  function handleAvatarClick() {
+    fileInputRef.current?.click();
+  }
+
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // cho phép chọn lại cùng 1 file lần sau
+    if (!file) return;
+
+    setAvatarUploading(true);
+    setAvatarError(null);
+    setAvatarFailed(false);
+
+    try {
+      const newAvatarUrl = await uploadAvatar(file);
+      setProfile((prev) => ({ ...prev, avatarUrl: newAvatarUrl }));
+    } catch (err) {
+      setAvatarError(err.message ?? "아바타 업로드 실패");
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
+
+  // ---------------- Info ----------------
+  function startEditInfo() {
+    setInfoForm(splitName(user));
+    setInfoError(null);
+    setEditingInfo(true);
+  }
+
+  async function saveInfo() {
+    setInfoSaving(true);
+    setInfoError(null);
+    try {
+      await updateInfo(infoForm);
+      await loadProfile();
+      setEditingInfo(false);
+    } catch (err) {
+      setInfoError(err.message ?? "이름 수정 실패");
+    } finally {
+      setInfoSaving(false);
+    }
+  }
+
+  // ---------------- Visa ----------------
+  function startEditVisa() {
+    setVisaForm({ visa: user.visa ?? "", visaExpire: user.visaExpire ?? "" });
+    setVisaError(null);
+    setEditingVisa(true);
+  }
+
+  async function saveVisa() {
+    setVisaSaving(true);
+    setVisaError(null);
+    try {
+      await updateVisa(visaForm);
+      await loadProfile();
+      setEditingVisa(false);
+    } catch (err) {
+      setVisaError(err.message ?? "비자 정보 수정 실패");
+    } finally {
+      setVisaSaving(false);
+    }
+  }
+
+  // ---------------- Study ----------------
+  function startEditStudy() {
+    setStudyForm({
+      topikLevel: user.topikLevel ?? "",
+      topikExpire: user.topikExpire ?? "",
+      gpa: user.gpa ?? "",
+    });
+    setStudyError(null);
+    setEditingStudy(true);
+  }
+
+  async function saveStudy() {
+    setStudySaving(true);
+    setStudyError(null);
+    try {
+      await updateStudy({
+        topikLevel: studyForm.topikLevel || null,
+        topikExpire: studyForm.topikExpire || null,
+        gpa: studyForm.gpa === "" ? null : Number(studyForm.gpa),
+      });
+      await loadProfile();
+      setEditingStudy(false);
+    } catch (err) {
+      setStudyError(err.message ?? "학업 정보 수정 실패");
+    } finally {
+      setStudySaving(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F7F3EA] text-[#212A3B] font-sans">
+      {/* ---------------- NAVBAR ---------------- */}
+      <header className="sticky top-0 z-20 border-b border-[#E3DAC4] bg-[#F7F3EA]/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[720px] items-center gap-3 px-5">
+          <a
+            href="/home"
+            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white"
+          >
+            <Icon.arrowLeft className="h-4.5 w-4.5" />
+          </a>
+
+          <h1 className="font-serif text-lg tracking-tight text-[#1F2A44]">
+            Home
+          </h1>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-[720px] px-5 py-8">
+        {loadError && (
+          <div className="mb-5 rounded-2xl border border-[#E7B8A6] bg-[#FBEEE8] px-5 py-3 text-sm text-[#C1502E]">
+            {loadError}
+          </div>
+        )}
+
+        {/* --- Student card + avatar upload --- */}
+        <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-[#1F2A44] text-[#F7F3EA] shadow-sm">
+          <div className="px-5 pt-4 text-[11px] font-mono uppercase tracking-widest text-[#B7C4D9]">
+            학생증
+          </div>
+
+          <div className="flex items-center gap-4 px-5 pb-4 pt-3">
+            <button
+              type="button"
+              onClick={handleAvatarClick}
+              disabled={avatarUploading}
+              className="group relative h-16 w-16 shrink-0 disabled:opacity-70"
+              title="아바타 변경"
+            >
+              {user.avatarUrl && !avatarFailed ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName ?? "avatar"}
+                  className="h-16 w-16 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <div className="grid h-16 w-16 place-items-center rounded-xl bg-[#6E9C8F] font-serif text-xl text-white">
+                  {initials}
+                </div>
+              )}
+              <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                {avatarUploading ? (
+                  <span className="text-[10px] font-medium text-white">
+                    업로드 중...
+                  </span>
+                ) : (
+                  <Icon.camera className="h-5 w-5 text-white" />
+                )}
+              </span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleAvatarChange}
+            />
+
+            <div className="min-w-0">
+              <p className="truncate font-serif text-lg leading-tight">
+                {isLoading
+                  ? "불러오는 중..."
+                  : loadError
+                    ? "불러오지 못함"
+                    : (user.fullName ?? "데이터 없음")}
+              </p>
+              {avatarError && (
+                <p className="mt-1 text-xs text-[#F0A98F]">{avatarError}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="h-1.5 w-full bg-[#6E9C8F]" />
+        </div>
+
+        {/* --- Info (이름) --- */}
+        <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+              기본 정보
+            </h4>
+            <EditControls
+              editing={editingInfo}
+              saving={infoSaving}
+              onEdit={startEditInfo}
+              onSave={saveInfo}
+              onCancel={() => setEditingInfo(false)}
+            />
+          </div>
+
+          {infoError && (
+            <p className="mb-2 text-xs text-[#C1502E]">{infoError}</p>
+          )}
+
+          {editingInfo ? (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs text-[#8B8471]">
+                성 (Last name)
+                <input
+                  type="text"
+                  value={infoForm.lastName}
+                  onChange={(e) =>
+                    setInfoForm((f) => ({ ...f, lastName: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                />
+              </label>
+              <label className="text-xs text-[#8B8471]">
+                이름 (First name)
+                <input
+                  type="text"
+                  value={infoForm.firstName}
+                  onChange={(e) =>
+                    setInfoForm((f) => ({ ...f, firstName: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                />
+              </label>
+            </div>
+          ) : (
+            <p className="font-serif text-base text-[#1F2A44]">
+              {user.fullName ?? "데이터 없음"}
+            </p>
+          )}
+        </div>
+
+        {/* --- Visa info --- */}
+        <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Icon.visa className="h-4 w-4 text-[#6E9C8F]" />
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+                비자 정보
+              </h4>
+            </div>
+            <EditControls
+              editing={editingVisa}
+              saving={visaSaving}
+              onEdit={startEditVisa}
+              onSave={saveVisa}
+              onCancel={() => setEditingVisa(false)}
+            />
+          </div>
+
+          {visaError && (
+            <p className="mb-2 text-xs text-[#C1502E]">{visaError}</p>
+          )}
+
+          {editingVisa ? (
+            <div className="space-y-3">
+              <select
+                value={visaForm.visa}
+                onChange={(e) =>
+                  setVisaForm((f) => ({ ...f, visa: e.target.value }))
+                }
+                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+              >
+                <option value="">비자 종류 선택</option>
+                {Object.entries(VISA_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                value={visaForm.visaExpire ?? ""}
+                onChange={(e) =>
+                  setVisaForm((f) => ({ ...f, visaExpire: e.target.value }))
+                }
+                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+              />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="font-serif text-base text-[#1F2A44]">
+                  {isLoading
+                    ? "불러오는 중..."
+                    : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
+                <span className="text-xs text-[#8B8471]">비자 만료일</span>
+                <span className="font-mono text-sm text-[#212A3B]">
+                  {user.visaExpire ?? "—"}
+                </span>
+              </div>
+
+              {visaDday !== null && (
+                <p
+                  className={`mt-2 text-right text-xs font-medium ${
+                    visaDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
+                  }`}
+                >
+                  {visaDday >= 0
+                    ? `${visaDday}일 남음`
+                    : `${Math.abs(visaDday)}일 지남 (만료)`}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* --- TOPIK & GPA info --- */}
+        <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Icon.chart className="h-4 w-4 text-[#6E9C8F]" />
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+                학업 정보
+              </h4>
+            </div>
+            <EditControls
+              editing={editingStudy}
+              saving={studySaving}
+              onEdit={startEditStudy}
+              onSave={saveStudy}
+              onCancel={() => setEditingStudy(false)}
+            />
+          </div>
+
+          {studyError && (
+            <p className="mb-2 text-xs text-[#C1502E]">{studyError}</p>
+          )}
+
+          {editingStudy ? (
+            <div className="space-y-3">
+              <select
+                value={studyForm.topikLevel}
+                onChange={(e) =>
+                  setStudyForm((f) => ({ ...f, topikLevel: e.target.value }))
+                }
+                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+              >
+                <option value="">TOPIK 등급 선택</option>
+                {Object.entries(TOPIK_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                value={studyForm.topikExpire ?? ""}
+                onChange={(e) =>
+                  setStudyForm((f) => ({ ...f, topikExpire: e.target.value }))
+                }
+                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+              />
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="4.5"
+                placeholder="GPA"
+                value={studyForm.gpa}
+                onChange={(e) =>
+                  setStudyForm((f) => ({ ...f, gpa: e.target.value }))
+                }
+                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+              />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
+                <span className="font-serif text-sm text-[#1F2A44]">
+                  {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
+                </span>
+              </div>
+
+              {user.topikExpire && (
+                <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
+                  <span className="text-xs text-[#8B8471]">자격 만료일</span>
+                  <span className="font-mono text-sm text-[#212A3B]">
+                    {user.topikExpire}
+                  </span>
+                </div>
+              )}
+              {topikDday !== null && (
+                <p
+                  className={`mt-2 text-right text-xs font-medium ${
+                    topikDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
+                  }`}
+                >
+                  {topikDday >= 0
+                    ? `${topikDday}일 남음`
+                    : `${Math.abs(topikDday)}일 지남 (만료)`}
+                </p>
+              )}
+
+              <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
+                <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
+                <span className="font-serif text-2xl text-[#1F2A44]">
+                  {user.gpa?.toFixed(2) ?? "—"}
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

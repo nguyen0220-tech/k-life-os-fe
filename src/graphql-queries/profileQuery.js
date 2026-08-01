@@ -1,0 +1,16 @@
+// graphql-queries/profileQuery.js
+import { gql } from "@apollo/client";
+
+export const PROFILE_QUERY = gql`
+  query {
+    profile {
+      fullName
+      visa
+      visaExpire
+      topikLevel
+      topikExpire
+      gpa
+      avatarUrl
+    }
+  }
+`;

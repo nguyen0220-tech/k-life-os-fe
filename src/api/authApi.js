@@ -1,0 +1,141 @@
+// src/api/authApi.js
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+export async function login(username, password) {
+  const response = await fetch(`${BASE_URL}/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Device-ID": getDeviceId(),
+    },
+    credentials: "include",
+    body: JSON.stringify({ username, password }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "로그인에 실패했습니다.");
+  }
+
+  return result;
+}
+
+export async function register(data) {
+  const response = await fetch(`${BASE_URL}/auth/registry`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "회원가입에 실패했습니다.");
+  }
+
+  return result;
+}
+
+export const CHECK_EXISTING_TYPE = {
+  username: "USERNAME",
+  email: "EMAIL",
+  phone: "PHONE",
+};
+
+export async function checkExisting(type, info) {
+  const response = await fetch(`${BASE_URL}/auth/exists`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ type, info }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "중복 확인에 실패했습니다.");
+  }
+
+  // exist: true = 이미 사용중, false = 사용 가능
+  return {
+    available: !result.data.exist,
+    message: result.message,
+  };
+}
+
+export async function logout() {
+  try {
+    await fetch(`${BASE_URL}/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch (err) {
+    console.error("로그아웃 API 호출 실패:", err);
+  } finally {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("username");
+  }
+}
+
+function getDeviceId() {
+  let deviceId = localStorage.getItem("deviceId");
+  if (!deviceId) {
+    deviceId = crypto.randomUUID();
+    localStorage.setItem("deviceId", deviceId);
+  }
+  return deviceId;
+}
+
+export async function accountVerify(code) {
+  const response = await fetch(
+    `${BASE_URL}/auth/account-verification?code=${encodeURIComponent(code)}`,
+    {
+      method: "POST",
+    },
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "계정 인증에 실패했습니다.");
+  }
+
+  return result;
+}
+
+export async function findAccount(email) {
+  const response = await fetch(
+    `${BASE_URL}/auth/find-username/request?email=${encodeURIComponent(email)}`,
+    { method: "POST" },
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "계정을 찾을 수 없습니다.");
+  }
+
+  return result;
+}
+
+export async function verifyFindUsernameOtp(email, otp) {
+  const response = await fetch(`${BASE_URL}/auth/find-username/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, otp }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "인증번호가 올바르지 않습니다.");
+  }
+
+  return result;
+}

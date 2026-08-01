@@ -1,0 +1,30 @@
+// src/App.jsx
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import IntroPage from "./pages/IntroPage";
+import AuthPage from "./pages/AuthPage";
+import AccountVerificationPage from "./pages/AccountVerificationPage";
+import FindAccountPage from "./pages/FindAccountPage";
+import HomePage from "./pages/HomePage";
+import ProfileSettingPage from "./pages/ProfileSettingPage";
+
+import "./App.css";
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<IntroPage />} />
+        <Route path="/login" element={<AuthPage />} />
+        <Route
+          path="/account-verification"
+          element={<AccountVerificationPage />}
+        />
+        <Route path="/find-account" element={<FindAccountPage />} />
+        <Route path="/home" element={<HomePage />} />
+        <Route path="/profile-setting" element={<ProfileSettingPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
