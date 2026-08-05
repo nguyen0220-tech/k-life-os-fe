@@ -139,3 +139,63 @@ export async function verifyFindUsernameOtp(email, otp) {
 
   return result;
 }
+
+// find-password/request 는 @RequestBody FindPasswordRequest { username, email } 로 받습니다.
+export async function requestFindPassword(username, email) {
+  const response = await fetch(`${BASE_URL}/auth/find-password/request`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ username, email }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "인증번호 발송에 실패했습니다.");
+  }
+
+  return result;
+}
+
+// 성공 시 result.data 에 비밀번호 재설정용 resetToken이 담겨서 옵니다.
+export async function verifyFindPasswordOtp(email, otp) {
+  const response = await fetch(`${BASE_URL}/auth/find-password/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, otp }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "인증번호가 올바르지 않습니다.");
+  }
+
+  return result;
+}
+
+export async function resetPassword(
+  resetToken,
+  newPassword,
+  newPasswordConfirm,
+) {
+  const response = await fetch(`${BASE_URL}/auth/find-password/reset`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ resetToken, newPassword, newPasswordConfirm }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "비밀번호 재설정에 실패했습니다.");
+  }
+
+  return result;
+}

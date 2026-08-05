@@ -6,6 +6,7 @@ import {
   register,
   checkExisting,
   findAccount, // TODO: authApi.js에 추가 필요 (아래 안내 참고)
+  requestFindPassword,
   CHECK_EXISTING_TYPE,
 } from "../api/authApi";
 import { VISA_OPTIONS, TOPIK_OPTIONS } from "../constants/enums";
@@ -35,24 +36,38 @@ const initialFindState = {
   email: "",
 };
 
+const initialFindPasswordState = {
+  username: "",
+  email: "",
+};
+
 function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialMode =
     searchParams.get("mode") === "register" ? "register" : "login";
 
-  const [mode, setMode] = useState(initialMode); // "login" | "register" | "find"
+  const [mode, setMode] = useState(initialMode); // "login" | "register" | "find" | "findPassword"
   const [formData, setFormData] = useState(initialFormState);
   const [checkResults, setCheckResults] = useState(initialCheckState);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // 계정 찾기(이메일) 전용 상태
+  // 계정(아이디) 찾기 전용 상태
   const [findData, setFindData] = useState(initialFindState);
   const [findLoading, setFindLoading] = useState(false);
   const [findError, setFindError] = useState("");
   const [findSuccessMessage, setFindSuccessMessage] = useState("");
+
+  // 비밀번호 찾기(재설정 요청) 전용 상태
+  const [findPasswordData, setFindPasswordData] = useState(
+    initialFindPasswordState,
+  );
+  const [findPasswordLoading, setFindPasswordLoading] = useState(false);
+  const [findPasswordError, setFindPasswordError] = useState("");
+  const [findPasswordSuccessMessage, setFindPasswordSuccessMessage] =
+    useState("");
 
   const today = new Date().toISOString().split("T")[0];
   const isTopikUnknown = formData.topikLevel === "UNKNOW";
@@ -88,6 +103,13 @@ function AuthPage() {
     setFindSuccessMessage("");
   };
 
+  const handleFindPasswordChange = (e) => {
+    const { name, value } = e.target;
+    setFindPasswordData((prev) => ({ ...prev, [name]: value }));
+    setFindPasswordError("");
+    setFindPasswordSuccessMessage("");
+  };
+
   const switchMode = (newMode) => {
     setMode(newMode);
     setError("");
@@ -97,6 +119,9 @@ function AuthPage() {
     setFindData(initialFindState);
     setFindError("");
     setFindSuccessMessage("");
+    setFindPasswordData(initialFindPasswordState);
+    setFindPasswordError("");
+    setFindPasswordSuccessMessage("");
   };
 
   const handleCheckDuplicate = async (field) => {
@@ -217,6 +242,38 @@ function AuthPage() {
     }
   };
 
+  // 비밀번호 찾기: request 단계만 처리. 인증번호 확인 및 재설정은
+  // 이메일로 전송된 링크를 통해 FindAccountPage(?type=password)에서 진행한다.
+  const handleFindPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setFindPasswordError("");
+    setFindPasswordSuccessMessage("");
+
+    if (!findPasswordData.username || !findPasswordData.email) {
+      setFindPasswordError("아이디와 이메일을 모두 입력해주세요.");
+      return;
+    }
+
+    setFindPasswordLoading(true);
+    try {
+      const result = await requestFindPassword(
+        findPasswordData.username,
+        findPasswordData.email,
+      );
+      setFindPasswordSuccessMessage(
+        result.message ||
+          "입력하신 이메일로 인증번호를 전송했습니다. 메일함을 확인해주세요.",
+      );
+      setFindPasswordData(initialFindPasswordState);
+    } catch (err) {
+      setFindPasswordError(
+        err.message || "인증번호 발송에 실패했습니다. 다시 시도해주세요.",
+      );
+    } finally {
+      setFindPasswordLoading(false);
+    }
+  };
+
   const renderCheckMessage = (field) => {
     const result = checkResults[field];
     if (!result || result.checking) return null;
@@ -249,7 +306,7 @@ function AuthPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8">
-          {mode !== "find" && (
+          {mode !== "find" && mode !== "findPassword" && (
             <div className="flex mb-6 border-b">
               <button
                 onClick={() => switchMode("login")}
@@ -279,6 +336,17 @@ function AuthPage() {
               <h2 className="text-lg font-bold text-gray-800">계정 찾기</h2>
               <p className="text-sm text-gray-400 mt-1">
                 가입 시 등록한 이메일을 입력해주세요.
+              </p>
+            </div>
+          )}
+
+          {mode === "findPassword" && (
+            <div className="mb-6 border-b pb-3">
+              <h2 className="text-lg font-bold text-gray-800">
+                비밀번호 재설정
+              </h2>
+              <p className="text-sm text-gray-400 mt-1">
+                가입 시 등록한 아이디와 이메일을 입력해주세요.
               </p>
             </div>
           )}
@@ -329,6 +397,14 @@ function AuthPage() {
                 className="text-sm text-gray-400 hover:text-blue-600 text-center"
               >
                 아이디를 잊으셨나요? 계정 찾기
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchMode("findPassword")}
+                className="text-sm text-gray-400 hover:text-blue-600 text-center"
+              >
+                비밀번호를 잊으셨나요? 비밀번호 재설정
               </button>
             </form>
           )}
@@ -573,6 +649,61 @@ function AuthPage() {
                 className="mt-2 px-4 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-60"
               >
                 {findLoading ? "처리 중..." : "계정 찾기"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                className="text-sm text-gray-400 hover:text-blue-600 text-center"
+              >
+                ← 로그인으로 돌아가기
+              </button>
+            </form>
+          )}
+
+          {mode === "findPassword" && (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={handleFindPasswordSubmit}
+            >
+              {findPasswordSuccessMessage && (
+                <div className="px-4 py-2 bg-green-50 text-green-700 text-sm rounded-lg">
+                  {findPasswordSuccessMessage}
+                </div>
+              )}
+
+              {findPasswordError && (
+                <div className="px-4 py-2 bg-red-50 text-red-600 text-sm rounded-lg">
+                  {findPasswordError}
+                </div>
+              )}
+
+              <input
+                type="text"
+                name="username"
+                placeholder="아이디"
+                value={findPasswordData.username}
+                onChange={handleFindPasswordChange}
+                className="px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
+              />
+
+              <input
+                type="email"
+                name="email"
+                placeholder="가입한 이메일 주소"
+                value={findPasswordData.email}
+                onChange={handleFindPasswordChange}
+                className="px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
+              />
+
+              <button
+                type="submit"
+                disabled={findPasswordLoading}
+                className="mt-2 px-4 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-60"
+              >
+                {findPasswordLoading ? "처리 중..." : "인증번호 받기"}
               </button>
 
               <button
