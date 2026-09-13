@@ -64,11 +64,23 @@ export async function updateVisa({ visa, visaExpire }) {
   return handleResponse(res);
 }
 
-export async function updateStudy({ topikLevel, topikExpire, gpa }) {
+export async function updateStudy({
+  topikLevel,
+  topikExpire,
+  gpa,
+  academicYear,
+  certifiedUniversity,
+}) {
   const res = await fetch(`${API_BASE_URL}/profile/study`, {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ topikLevel, topikExpire, gpa }),
+    body: JSON.stringify({
+      topikLevel,
+      topikExpire,
+      gpa,
+      academicYear,
+      certifiedUniversity,
+    }),
   });
 
   return handleResponse(res);

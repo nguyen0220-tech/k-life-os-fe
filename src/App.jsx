@@ -6,6 +6,9 @@ import AccountVerificationPage from "./pages/AccountVerificationPage";
 import FindAccountPage from "./pages/FindAccountPage";
 import HomePage from "./pages/HomePage";
 import ProfileSettingPage from "./pages/ProfileSettingPage";
+import JobsPage from "./pages/JobsPage";
+import NewWorkplacePage from "./pages/NewWorkplacePage";
+import WorkingStartPage from "./pages/WorkingStartPage";
 
 import "./App.css";
 
@@ -22,6 +25,9 @@ function App() {
         <Route path="/find-account" element={<FindAccountPage />} />
         <Route path="/home" element={<HomePage />} />
         <Route path="/profile-setting" element={<ProfileSettingPage />} />
+        <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/jobs/new" element={<NewWorkplacePage />} />
+        <Route path="/jobs/:id/start" element={<WorkingStartPage />} />
       </Routes>
     </BrowserRouter>
   );

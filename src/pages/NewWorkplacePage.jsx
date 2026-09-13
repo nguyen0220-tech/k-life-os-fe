@@ -1,0 +1,619 @@
+// pages/NewWorkplacePage.jsx
+import React, { useState } from "react";
+import AppShell from "../components/AppShell";
+import { Icon } from "../components/icons";
+import ToggleSwitch from "../components/ToggleSwitch";
+import { createWorkingContract } from "../api/workingApi";
+
+/**
+ * NewWorkplacePage.jsx
+ * -----------------------------------------------------------------------
+ * "새 근무지" — WorkingContractCommand 폼.
+ *
+ * 표시 규칙:
+ *  - payCycle = DAILY  : baseWage, paidBreak 만 표시. payType은 DAILY(일급)로 고정.
+ *  - payCycle = WEEKLY : 안내문구 + payDayOfWeek + baseWage + paidBreak +
+ *                        weekendRate/holidayRate/nightShiftRate/overtimeRate(필수) +
+ *                        eligibleForWeeklyHolidayAllowance. payType은 HOURLY(시급)로 고정.
+ *  - payCycle = MONTHLY: WEEKLY와 동일하나 payDayOfWeek 대신
+ *                        payDayOfMonth(선택, null 가능) + isEndOfMonthPay.
+ *                        payType은 시급/일급/월급 중 자유롭게 선택 가능.
+ *  - 세금/보험 섹션은 토글로 열고 닫음 (꺼져 있으면 관련 필드 전부 숨김)
+ *  - 주말/휴일/야간/연장 수당(rate)은 최저시급 대비 비율(%)이며 WEEKLY/MONTHLY에서
+ *    100 이상 필수 입력 (백엔드 @NotNull + @DecimalMin(100)).
+ *
+ * 백엔드 요청 DTO 구조 (WorkingContractRequest 상속):
+ *  - DAILY  : 공통 필드만 (payType, rate류 없음)
+ *  - WEEKLY : payDayOfWeek, eligibleForWeeklyHolidayAllowance, 4개 rate 전부 필수
+ *  - MONTHLY: payType, isEndOfMonthPay, payDayOfMonth(null 가능),
+ *             4개 rate 필수, eligibleForWeeklyHolidayAllowance 필수
+ * -----------------------------------------------------------------------
+ */
+
+const PAY_CYCLE_OPTIONS = [
+  { value: "DAILY", label: "일당" },
+  { value: "WEEKLY", label: "주급" },
+  { value: "MONTHLY", label: "월급" },
+];
+
+const PAY_TYPE_OPTIONS = [
+  { value: "HOURLY", label: "시급" },
+  { value: "DAILY", label: "일급" },
+  { value: "MONTHLY", label: "월급" },
+];
+
+const DAY_OF_WEEK_OPTIONS = [
+  { value: "MONDAY", label: "월요일" },
+  { value: "TUESDAY", label: "화요일" },
+  { value: "WEDNESDAY", label: "수요일" },
+  { value: "THURSDAY", label: "목요일" },
+  { value: "FRIDAY", label: "금요일" },
+  { value: "SATURDAY", label: "토요일" },
+  { value: "SUNDAY", label: "일요일" },
+];
+
+const INITIAL_FORM = {
+  workingPlace: "",
+  note: "",
+
+  payType: "DAILY", // 기본 payCycle이 DAILY이므로 기본 payType도 DAILY(일급)
+  payCycle: "DAILY",
+
+  payDayOfMonth: "",
+  isEndOfMonthPay: false,
+  payDayOfWeek: "MONDAY",
+
+  baseWage: "",
+  weekendRate: "",
+  holidayRate: "",
+  nightShiftRate: "",
+  overtimeRate: "",
+
+  paidBreak: false,
+  eligibleForWeeklyHolidayAllowance: false,
+
+  nationalPension: false,
+  healthInsurance: false,
+  employmentInsurance: false,
+  accidentInsurance: false,
+
+  hasIncomeTax: false,
+  hasLocalIncomeTax: false,
+  manualEntry: "",
+  manualEntryDesc: "",
+};
+
+// ---------- 작은 UI 헬퍼 ----------
+function Field({ label, required, hint, children }) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-sm font-medium text-[#3C4557]">
+        {label}
+        {required && <span className="ml-0.5 text-[#C1502E]">*</span>}
+      </label>
+      {children}
+      {hint && <p className="mt-1 text-xs text-[#9A927C]">{hint}</p>}
+    </div>
+  );
+}
+
+const inputClass =
+  "w-full rounded-xl border border-[#E3DAC4] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#6E9C8F]";
+const inputDisabledClass =
+  "w-full rounded-xl border border-[#E3DAC4] bg-[#F4F0E5] px-3.5 py-2.5 text-sm outline-none opacity-70 cursor-not-allowed";
+
+function TextInput(props) {
+  return <input {...props} className={inputClass} />;
+}
+function NumberInput({ suffix, className, ...props }) {
+  return (
+    <div className="relative">
+      <input
+        {...props}
+        type="number"
+        inputMode="decimal"
+        className={
+          className ? className : `${inputClass} ${suffix ? "pr-10" : ""}`
+        }
+      />
+      {suffix && (
+        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#9A927C]">
+          {suffix}
+        </span>
+      )}
+    </div>
+  );
+}
+function SelectInput({ className, ...props }) {
+  return (
+    <select
+      {...props}
+      className={className ?? `${inputClass} appearance-none`}
+    />
+  );
+}
+
+export default function NewWorkplacePage() {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [taxSectionEnabled, setTaxSectionEnabled] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  function update(key, value) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  const isDaily = form.payCycle === "DAILY";
+  const isWeekly = form.payCycle === "WEEKLY";
+  const isMonthly = form.payCycle === "MONTHLY";
+  const showRateFields = isWeekly || isMonthly;
+  const payTypeLocked = !isMonthly; // DAILY, WEEKLY일 때는 payType 변경 불가
+
+  // payCycle별로 허용되는 payType 규칙
+  //  - DAILY   : payType은 무조건 DAILY(일급)로 고정
+  //  - WEEKLY  : payType은 무조건 HOURLY(시급)으로 고정
+  //  - MONTHLY : HOURLY/DAILY/MONTHLY 모두 선택 가능 (기본값은 시급)
+  function selectPayCycle(cycle) {
+    setForm((prev) => {
+      let nextPayType = prev.payType;
+      if (cycle === "DAILY") nextPayType = "DAILY";
+      else if (cycle === "WEEKLY") nextPayType = "HOURLY";
+      else if (cycle === "MONTHLY") nextPayType = "HOURLY";
+      return { ...prev, payCycle: cycle, payType: nextPayType };
+    });
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitError("");
+
+    if (form.workingPlace.trim() === "") {
+      alert("근무지를 입력해주세요.");
+      return;
+    }
+    if (form.baseWage === "") {
+      alert("기본급을 입력해주세요.");
+      return;
+    }
+
+    // 주말/휴일/야간/연장 수당(%) — WEEKLY, MONTHLY는 백엔드에서 필수(@NotNull) + 100 이상
+    const rateFields = [
+      ["weekendRate", "주말 수당"],
+      ["holidayRate", "휴일 수당"],
+      ["nightShiftRate", "야간 수당"],
+      ["overtimeRate", "연장 수당"],
+    ];
+    if (showRateFields) {
+      for (const [key, label] of rateFields) {
+        if (form[key] === "" || Number(form[key]) < 100) {
+          alert(`${label}은(는) 100 이상 필수 입력입니다 (최저시급 대비 %).`);
+          return;
+        }
+      }
+    }
+
+    // --- payCycle별로 서로 다른 서브타입 shape 구성 ---
+    const base = {
+      workingPlace: form.workingPlace,
+      note: form.note || null,
+      baseWage: Number(form.baseWage),
+      payCycle: form.payCycle,
+      paidBreak: form.paidBreak,
+      nationalPension: taxSectionEnabled ? form.nationalPension : false,
+      healthInsurance: taxSectionEnabled ? form.healthInsurance : false,
+      employmentInsurance: taxSectionEnabled ? form.employmentInsurance : false,
+      accidentInsurance: taxSectionEnabled ? form.accidentInsurance : false,
+      hasIncomeTax: taxSectionEnabled ? form.hasIncomeTax : false,
+      hasLocalIncomeTax: taxSectionEnabled ? form.hasLocalIncomeTax : false,
+      manualEntry:
+        taxSectionEnabled && form.manualEntry !== ""
+          ? Number(form.manualEntry)
+          : null,
+      manualEntryDesc: taxSectionEnabled ? form.manualEntryDesc || null : null,
+    };
+
+    let payload = base; // DAILY: 공통 필드만, 추가 필드 없음
+
+    if (isWeekly) {
+      payload = {
+        ...base,
+        payDayOfWeek: form.payDayOfWeek,
+        eligibleForWeeklyHolidayAllowance:
+          form.eligibleForWeeklyHolidayAllowance,
+        weekendRate: Number(form.weekendRate),
+        holidayRate: Number(form.holidayRate),
+        nightShiftRate: Number(form.nightShiftRate),
+        overtimeRate: Number(form.overtimeRate),
+      };
+    }
+
+    if (isMonthly) {
+      payload = {
+        ...base,
+        payType: form.payType,
+        isEndOfMonthPay: form.isEndOfMonthPay,
+        // payDayOfMonth는 null 허용 필드. 말일 지급이거나 입력하지 않은 경우 null 전송.
+        payDayOfMonth:
+          form.isEndOfMonthPay || form.payDayOfMonth === ""
+            ? null
+            : Number(form.payDayOfMonth),
+        weekendRate: Number(form.weekendRate),
+        holidayRate: Number(form.holidayRate),
+        nightShiftRate: Number(form.nightShiftRate),
+        overtimeRate: Number(form.overtimeRate),
+        eligibleForWeeklyHolidayAllowance:
+          form.eligibleForWeeklyHolidayAllowance,
+      };
+    }
+
+    try {
+      setSubmitting(true);
+      await createWorkingContract(payload);
+      window.location.href = "/jobs";
+    } catch (err) {
+      console.error(err);
+      setSubmitError(err?.message || "저장 중 오류가 발생했습니다.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AppShell active="jobs">
+      <main className="min-w-0 flex-1 pb-10">
+        {/* 헤더 */}
+        <div className="mb-5 flex items-center gap-3">
+          <a
+            href="/jobs"
+            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white"
+          >
+            <Icon.chevronLeft className="h-4 w-4" />
+          </a>
+          <div>
+            <h1 className="font-serif text-xl text-[#1F2A44]">
+              새 근무지 등록
+            </h1>
+            <p className="text-xs text-[#9A927C]">
+              근무 조건을 입력하면 급여를 자동으로 계산해드려요.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* --- 근무지 정보 --- */}
+          <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <h2 className="mb-4 font-serif text-base text-[#1F2A44]">
+              근무지 정보
+            </h2>
+            <div className="space-y-4">
+              <Field label="근무지" required>
+                <TextInput
+                  value={form.workingPlace}
+                  onChange={(e) => update("workingPlace", e.target.value)}
+                  placeholder="예: 쿠우쿠우"
+                  required
+                />
+              </Field>
+              <Field label="메모" hint="선택 입력입니다.">
+                <textarea
+                  value={form.note}
+                  onChange={(e) => update("note", e.target.value)}
+                  placeholder="이 근무지에 대한 메모를 남겨보세요 (선택)"
+                  rows={2}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </section>
+
+          {/* --- 급여 정보 --- */}
+          <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <h2 className="mb-4 font-serif text-base text-[#1F2A44]">
+              급여 정보
+            </h2>
+
+            {/* 급여 주기 (payCycle) */}
+            <Field label="급여 주기" required>
+              <div className="grid grid-cols-3 gap-2">
+                {PAY_CYCLE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => selectPayCycle(opt.value)}
+                    className={`rounded-xl border py-2.5 text-sm font-medium transition ${
+                      form.payCycle === opt.value
+                        ? "border-[#1F2A44] bg-[#1F2A44] text-[#F7F3EA]"
+                        : "border-[#E3DAC4] bg-white text-[#3C4557] hover:bg-[#EFE8D5]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </Field>
+
+            {/* 주급 안내 문구 */}
+            {isWeekly && (
+              <p className="mt-3 rounded-xl bg-[#E7F0EC] px-3.5 py-2.5 text-xs text-[#4E7C6E]">
+                정산 기간은 <strong>월요일 - 일요일</strong> 입니다.
+              </p>
+            )}
+
+            <div className="mt-4 space-y-4">
+              {/* 급여 형태 (payType) — DAILY/WEEKLY는 고정, MONTHLY만 선택 가능 */}
+              <Field
+                label="급여 형태"
+                required
+                hint={
+                  isDaily
+                    ? "일당은 일급으로 고정됩니다."
+                    : isWeekly
+                      ? "주급은 시급으로 고정됩니다."
+                      : "시급 · 일급 · 월급 중 선택할 수 있습니다."
+                }
+              >
+                <SelectInput
+                  value={form.payType}
+                  onChange={(e) => update("payType", e.target.value)}
+                  disabled={payTypeLocked}
+                  className={
+                    payTypeLocked
+                      ? inputDisabledClass
+                      : `${inputClass} appearance-none`
+                  }
+                >
+                  {PAY_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+
+              {/* 주급: 지급 요일 */}
+              {isWeekly && (
+                <Field label="지급 요일" required>
+                  <SelectInput
+                    value={form.payDayOfWeek}
+                    onChange={(e) => update("payDayOfWeek", e.target.value)}
+                  >
+                    {DAY_OF_WEEK_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </Field>
+              )}
+
+              {/* 월급: 지급일 / 말일 지급 */}
+              {isMonthly && (
+                <>
+                  <ToggleSwitch
+                    label="말일 지급"
+                    description="켜면 매월 마지막 날에 지급합니다."
+                    checked={form.isEndOfMonthPay}
+                    onChange={(v) => update("isEndOfMonthPay", v)}
+                  />
+                  <Field
+                    label="지급일"
+                    hint="선택 입력입니다. 말일 지급을 켜면 비워둘 수 있어요."
+                  >
+                    <NumberInput
+                      min={1}
+                      max={31}
+                      suffix="일"
+                      value={form.payDayOfMonth}
+                      onChange={(e) => update("payDayOfMonth", e.target.value)}
+                      disabled={form.isEndOfMonthPay}
+                      placeholder="예: 10"
+                    />
+                  </Field>
+                </>
+              )}
+
+              {/* 기본급 — 세 주기 공통 */}
+              <Field label="기본급" required>
+                <NumberInput
+                  min={0}
+                  suffix="원"
+                  value={form.baseWage}
+                  onChange={(e) => update("baseWage", e.target.value)}
+                  placeholder="0"
+                />
+              </Field>
+
+              {/* 주급/월급: 가산 수당 (최저시급 대비 %, 100 이상 필수) */}
+              {showRateFields && (
+                <div className="grid grid-cols-2 gap-4">
+                  <Field
+                    label="주말 수당"
+                    required
+                    hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                  >
+                    <NumberInput
+                      min={100}
+                      step={1}
+                      suffix="%"
+                      value={form.weekendRate}
+                      onChange={(e) => update("weekendRate", e.target.value)}
+                      placeholder="예: 150"
+                    />
+                  </Field>
+                  <Field
+                    label="휴일 수당"
+                    required
+                    hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                  >
+                    <NumberInput
+                      min={100}
+                      step={1}
+                      suffix="%"
+                      value={form.holidayRate}
+                      onChange={(e) => update("holidayRate", e.target.value)}
+                      placeholder="예: 150"
+                    />
+                  </Field>
+                  <Field
+                    label="야간 수당"
+                    required
+                    hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                  >
+                    <NumberInput
+                      min={100}
+                      step={1}
+                      suffix="%"
+                      value={form.nightShiftRate}
+                      onChange={(e) => update("nightShiftRate", e.target.value)}
+                      placeholder="예: 150"
+                    />
+                  </Field>
+                  <Field
+                    label="연장 수당"
+                    required
+                    hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                  >
+                    <NumberInput
+                      min={100}
+                      step={1}
+                      suffix="%"
+                      value={form.overtimeRate}
+                      onChange={(e) => update("overtimeRate", e.target.value)}
+                      placeholder="예: 150"
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {/* 휴게시간 급여 인정 — 일당(DAILY)은 표시 안 함 */}
+              {!isDaily && (
+                <ToggleSwitch
+                  label="휴게시간 급여 인정"
+                  description="휴게시간도 근무 시간에 포함해 계산합니다."
+                  checked={form.paidBreak}
+                  onChange={(v) => update("paidBreak", v)}
+                />
+              )}
+
+              {/* 주급/월급: 주휴수당 */}
+              {showRateFields && (
+                <ToggleSwitch
+                  label="주휴수당 대상"
+                  description="주 15시간 이상 근무 시 주휴수당을 받습니다."
+                  checked={form.eligibleForWeeklyHolidayAllowance}
+                  onChange={(v) =>
+                    update("eligibleForWeeklyHolidayAllowance", v)
+                  }
+                />
+              )}
+            </div>
+          </section>
+
+          {/* --- 세금 / 보험 --- */}
+          <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-base text-[#1F2A44]">
+                  세금 · 보험
+                </h2>
+                <p className="text-xs text-[#9A927C]">
+                  공제 항목을 직접 설정하고 싶다면 켜주세요.
+                </p>
+              </div>
+              <ToggleSwitch
+                checked={taxSectionEnabled}
+                onChange={setTaxSectionEnabled}
+                label=""
+              />
+            </div>
+
+            {taxSectionEnabled && (
+              <div className="mt-4 divide-y divide-[#EFE8D5] border-t border-[#EFE8D5]">
+                <ToggleSwitch
+                  label="국민연금"
+                  checked={form.nationalPension}
+                  onChange={(v) => update("nationalPension", v)}
+                />
+                <ToggleSwitch
+                  label="건강보험"
+                  checked={form.healthInsurance}
+                  onChange={(v) => update("healthInsurance", v)}
+                />
+                <ToggleSwitch
+                  label="고용보험"
+                  checked={form.employmentInsurance}
+                  onChange={(v) => update("employmentInsurance", v)}
+                />
+                <ToggleSwitch
+                  label="산재보험"
+                  checked={form.accidentInsurance}
+                  onChange={(v) => update("accidentInsurance", v)}
+                />
+                <ToggleSwitch
+                  label="소득세"
+                  checked={form.hasIncomeTax}
+                  onChange={(v) => update("hasIncomeTax", v)}
+                />
+                <ToggleSwitch
+                  label="지방소득세"
+                  checked={form.hasLocalIncomeTax}
+                  onChange={(v) => update("hasLocalIncomeTax", v)}
+                />
+
+                <div className="grid grid-cols-2 gap-4 pt-4">
+                  <Field
+                    label="기타 공제율"
+                    hint="기타 세금이나 공제 항목이 있다면 총 비율(%)을 입력하세요."
+                  >
+                    <NumberInput
+                      suffix="%"
+                      min={0}
+                      step="0.01"
+                      value={form.manualEntry}
+                      onChange={(e) => update("manualEntry", e.target.value)}
+                      placeholder="예: 3.5"
+                    />
+                  </Field>
+
+                  <Field
+                    label="수동 입력 설명"
+                    hint="입력한 총 비율에 포함된 세금·공제 항목을 적어주세요."
+                  >
+                    <TextInput
+                      value={form.manualEntryDesc}
+                      onChange={(e) =>
+                        update("manualEntryDesc", e.target.value)
+                      }
+                      placeholder="예: 기타소득세 2% + 지방소득세 0.5% + 기타 공제 1%"
+                    />
+                  </Field>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {submitError && (
+            <p className="text-sm text-[#C1502E]">{submitError}</p>
+          )}
+
+          {/* --- 하단 버튼 --- */}
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <a
+              href="/jobs"
+              className="rounded-xl border border-[#E3DAC4] px-5 py-2.5 text-sm font-medium text-[#3C4557] hover:bg-[#EFE8D5]"
+            >
+              취소
+            </a>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-[#1F2A44] px-5 py-2.5 text-sm font-medium text-[#F7F3EA] hover:bg-[#2C3A5C] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? "저장 중..." : "저장"}
+            </button>
+          </div>
+        </form>
+      </main>
+    </AppShell>
+  );
+}

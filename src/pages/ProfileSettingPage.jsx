@@ -30,14 +30,10 @@ import {
 
 const VISA_LABELS = {
   D_4_1: "D-4-1 · 한국어연수",
-  D_4_2: "D-4-2 · 외국어연수",
   D_2_1: "D-2-1 · 전문학사과정",
   D_2_2: "D-2-2 · 학사과정",
   D_2_3: "D-2-3 · 석사과정",
   D_2_4: "D-2-4 · 박사과정",
-  D_2_5: "D-2-5 · 연구과정",
-  D_2_6: "D-2-6 · 교환학생",
-  D_2_7: "D-2-7 · 일·학습 연계 유학",
   OTHER: "기타",
 };
 
@@ -48,6 +44,15 @@ const TOPIK_LABELS = {
   LEVEL_4: "TOPIK II · 4급",
   LEVEL_5: "TOPIK II · 5급",
   LEVEL_6: "TOPIK II · 6급",
+  UNKNOW: "없음",
+};
+
+const ACADEMIC_YEAR_LABELS = {
+  FIRST_YEAR: "1학년",
+  SECOND_YEAR: "2학년",
+  THIRD_YEAR: "3학년",
+  FOURTH_YEAR: "4학년",
+  UNKNOWN: "UNKNOWN",
 };
 
 function daysUntil(dateStr) {
@@ -214,6 +219,8 @@ export default function ProfileSettingPage() {
     topikLevel: "",
     topikExpire: "",
     gpa: "",
+    academicYear: "",
+    certifiedUniversity: false,
   });
   const [studySaving, setStudySaving] = useState(false);
   const [studyError, setStudyError] = useState(null);
@@ -336,11 +343,12 @@ export default function ProfileSettingPage() {
       topikLevel: user.topikLevel ?? "",
       topikExpire: user.topikExpire ?? "",
       gpa: user.gpa ?? "",
+      academicYear: user.academicYear ?? "",
+      certifiedUniversity: user.certifiedUniversity ?? false,
     });
     setStudyError(null);
     setEditingStudy(true);
   }
-
   async function saveStudy() {
     setStudySaving(true);
     setStudyError(null);
@@ -349,6 +357,8 @@ export default function ProfileSettingPage() {
         topikLevel: studyForm.topikLevel || null,
         topikExpire: studyForm.topikExpire || null,
         gpa: studyForm.gpa === "" ? null : Number(studyForm.gpa),
+        academicYear: studyForm.academicYear || null,
+        certifiedUniversity: studyForm.certifiedUniversity,
       });
       await loadProfile();
       setEditingStudy(false);
@@ -633,6 +643,36 @@ export default function ProfileSettingPage() {
                 }
                 className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
               />
+
+              <select
+                value={studyForm.academicYear}
+                onChange={(e) =>
+                  setStudyForm((f) => ({ ...f, academicYear: e.target.value }))
+                }
+                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+              >
+                <option value="">학년 선택</option>
+                {Object.entries(ACADEMIC_YEAR_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+
+              <label className="flex items-center gap-2 text-sm text-[#3C4557] px-1">
+                <input
+                  type="checkbox"
+                  checked={studyForm.certifiedUniversity}
+                  onChange={(e) =>
+                    setStudyForm((f) => ({
+                      ...f,
+                      certifiedUniversity: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 rounded border-[#E3DAC4] accent-[#1F2A44]"
+                />
+                재학 중인 대학이 인증된 대학입니다
+              </label>
             </div>
           ) : (
             <>
@@ -667,6 +707,28 @@ export default function ProfileSettingPage() {
                 <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
                 <span className="font-serif text-2xl text-[#1F2A44]">
                   {user.gpa?.toFixed(2) ?? "—"}
+                </span>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
+                <span className="text-sm text-[#3C4557]">학년</span>
+                <span className="font-serif text-sm text-[#1F2A44]">
+                  {ACADEMIC_YEAR_LABELS[user.academicYear] ??
+                    user.academicYear ??
+                    "없음"}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-sm text-[#3C4557]">대학 인증 여부</span>
+                <span
+                  className={`text-xs font-medium ${
+                    user.certifiedUniversity
+                      ? "text-[#6E9C8F]"
+                      : "text-[#9A927C]"
+                  }`}
+                >
+                  {user.certifiedUniversity ? "인증됨" : "미인증"}
                 </span>
               </div>
             </>

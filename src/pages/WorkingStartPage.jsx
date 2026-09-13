@@ -1,0 +1,871 @@
+// pages/WorkStartPage.jsx
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import AppShell from "../components/AppShell";
+import { Icon } from "../components/icons";
+import { fetchWorkingContract, createWorkRecord } from "../api/workingApi";
+import { fetchHolidays } from "../api/holidayApi";
+
+/**
+ * WorkStartPage.jsx
+ * -----------------------------------------------------------------------
+ * "근무 시작" — JobsPage의 근무지 카드에서 진입하는 페이지.
+ * 상단: 근무지/메모/기본급/급여형태 등 핵심 정보
+ * 더보기: 나머지 계약 정보 (false/null 항목은 숨김)
+ * 중앙: 달력
+ *   - 우측 상단: 이번 달 총 근무시간 + 총 급여 (클라이언트에서 합산)
+ *   - 공휴일 표시
+ *   - 근무 기록이 있는 날짜: 셀에 시간(H:MM)/금액 표시, 클릭 시 하단에 상세
+ *   - 근무 기록이 없는 날짜: 클릭 시 근무 시간 입력 폼(POST /working/record)
+ * -----------------------------------------------------------------------
+ */
+
+const KRW = new Intl.NumberFormat("ko-KR");
+
+const PAY_CYCLE_LABEL = { DAILY: "일급", WEEKLY: "주급", MONTHLY: "월급" };
+const PAY_TYPE_LABEL = { HOURLY: "시급", DAILY: "일급", MONTHLY: "월급" };
+const DAY_OF_WEEK_LABEL = {
+  MONDAY: "월요일",
+  TUESDAY: "화요일",
+  WEDNESDAY: "수요일",
+  THURSDAY: "목요일",
+  FRIDAY: "금요일",
+  SATURDAY: "토요일",
+  SUNDAY: "일요일",
+};
+const WEEK_DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+function ChevronIcon({ dir = "down", className = "" }) {
+  const rotate = { down: 0, left: 90, right: -90, up: 180 }[dir];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      style={{
+        transform: `rotate(${rotate}deg)`,
+        transition: "transform 150ms",
+      }}
+    >
+      <path
+        d="M6 9l6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function formatRate(rate) {
+  if (rate === null || rate === undefined) return null;
+  const n = Number(rate);
+  if (!n) return null;
+  return `${n}%`;
+}
+
+function getPayType(target) {
+  return target?.payType
+    ? (PAY_TYPE_LABEL[target.payType] ?? target.payType)
+    : null;
+}
+
+/** 계약의 "더보기" 항목들을 만든다. false/null/0 인 항목은 표시하지 않는다. */
+function buildExtraFields(contract) {
+  if (!contract) return [];
+  const { target } = contract;
+  const fields = [];
+
+  if (contract.payCycle) {
+    fields.push({
+      label: "급여 주기",
+      value: PAY_CYCLE_LABEL[contract.payCycle] ?? contract.payCycle,
+    });
+  }
+  if (contract.paidBreak)
+    fields.push({ label: "유급 휴게시간", value: "포함" });
+  if (contract.nationalPension)
+    fields.push({ label: "국민연금", value: "가입" });
+  if (contract.healthInsurance)
+    fields.push({ label: "건강보험", value: "가입" });
+  if (contract.employmentInsurance)
+    fields.push({ label: "고용보험", value: "가입" });
+  if (contract.accidentInsurance)
+    fields.push({ label: "산재보험", value: "가입" });
+  if (contract.hasIncomeTax)
+    fields.push({ label: "소득세", value: "원천징수" });
+  if (contract.hasLocalIncomeTax)
+    fields.push({ label: "지방소득세", value: "원천징수" });
+  if (contract.manualEntry) {
+    fields.push({
+      label: "수동 입력 금액",
+      value: `${KRW.format(contract.manualEntry)}원${
+        contract.manualEntryDesc ? ` (${contract.manualEntryDesc})` : ""
+      }`,
+    });
+  }
+
+  if (
+    target?.__typename === "WeeklyWorking" ||
+    target?.__typename === "MonthlyWorking"
+  ) {
+    if (target.__typename === "WeeklyWorking" && target.payDayOfWeek) {
+      fields.push({
+        label: "급여 지급 요일",
+        value: DAY_OF_WEEK_LABEL[target.payDayOfWeek] ?? target.payDayOfWeek,
+      });
+    }
+    if (target.__typename === "MonthlyWorking") {
+      if (target.isEndOfMonthPay)
+        fields.push({ label: "지급일", value: "매월 말일" });
+      else if (target.payDayOfMonth)
+        fields.push({
+          label: "지급일",
+          value: `매월 ${target.payDayOfMonth}일`,
+        });
+    }
+    const weekend = formatRate(target.weekendRate);
+    if (weekend) fields.push({ label: "주말 가산율", value: weekend });
+    const holiday = formatRate(target.holidayRate);
+    if (holiday) fields.push({ label: "휴일 가산율", value: holiday });
+    const night = formatRate(target.nightShiftRate);
+    if (night) fields.push({ label: "야간 가산율", value: night });
+    const overtime = formatRate(target.overtimeRate);
+    if (overtime) fields.push({ label: "연장 가산율", value: overtime });
+    if (target.eligibleForWeeklyHolidayAllowance) {
+      fields.push({ label: "주휴수당", value: "지급 대상" });
+    }
+  }
+
+  return fields;
+}
+
+/** 달력에 표시할 6주 x 7일 셀 배열 생성 */
+function buildCalendarCells(viewDate) {
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const startOffset = firstDay.getDay();
+  const gridStart = new Date(year, month, 1 - startOffset);
+
+  return Array.from({ length: 42 }, (_, i) => {
+    const cellDate = new Date(gridStart);
+    cellDate.setDate(gridStart.getDate() + i);
+    return cellDate;
+  });
+}
+
+function isSameDay(a, b) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/** Date -> "YYYY-MM-DD" (LocalDate) */
+function toLocalDateString(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Date -> "YYYY-MM" */
+function toYearMonthString(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+/** "HH:mm" (input[type=time]) -> "HH:mm:ss" (LocalTime). 값이 없으면 null */
+function toLocalTimeString(hhmm) {
+  if (!hhmm) return null;
+  return hhmm.length === 5 ? `${hhmm}:00` : hhmm;
+}
+
+/** 서버가 주는 분(minutes) -> "H:MM" (배지용, 짧은 표기) */
+function minutesToHM(totalMinutes) {
+  const m = Number(totalMinutes) || 0;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  return `${h}:${String(mm).padStart(2, "0")}`;
+}
+
+/** 서버가 주는 분(minutes) -> "9시간 30분" / "9시간" / "30분" (상세용, 긴 표기) */
+function minutesToLabel(totalMinutes) {
+  const m = Number(totalMinutes) || 0;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  if (h > 0 && mm > 0) return `${h}시간 ${mm}분`;
+  if (h > 0) return `${h}시간`;
+  return `${mm}분`;
+}
+
+/** "HH:mm:ss" (LocalTime) -> "오전/오후 h:mm" */
+function formatTimeKorean(timeStr) {
+  if (!timeStr) return "";
+  const [hStr, mStr] = timeStr.split(":");
+  let h = Number(hStr);
+  const m = Number(mStr);
+  const period = h < 12 ? "오전" : "오후";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${period} ${h12}:${String(m).padStart(2, "0")}`;
+}
+
+/** 퇴근 시간이 출근 시간보다 이르면(자정을 넘김) "익일" 여부 판단 */
+function crossesMidnight(startTime, endTime) {
+  if (!startTime || !endTime) return false;
+  return endTime < startTime;
+}
+
+const EMPTY_FORM = {
+  startTime: "",
+  endTime: "",
+  noBreak: true, // 기본값: 휴게시간 없음
+  breakStartTime: "",
+  breakEndTime: "",
+  overtimeMinutes: "0",
+  note: "",
+};
+
+/** 숫자만 남기고 나머지는 제거 (빈 값이면 "0") */
+function sanitizeDigits(value) {
+  const digitsOnly = value.replace(/[^0-9]/g, "");
+  return digitsOnly === "" ? "0" : digitsOnly.replace(/^0+(?=\d)/, "");
+}
+
+export default function WorkStartPage() {
+  const { id } = useParams();
+
+  const [contract, setContract] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [showMore, setShowMore] = useState(false);
+
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+  const [viewDate, setViewDate] = useState(
+    new Date(today.getFullYear(), today.getMonth(), 1),
+  );
+  const [selectedDate, setSelectedDate] = useState(today);
+
+  // --- 공휴일 ---
+  const [holidays, setHolidays] = useState([]);
+
+  // --- 근무 기록 입력 폼 (기록 없는 날짜용) ---
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const yearMonth = useMemo(() => toYearMonthString(viewDate), [viewDate]);
+
+  // 계약 상세 + 이번 달 근무 기록을 한 번에 조회 (달을 넘기면 다시 조회)
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    fetchWorkingContract(id, yearMonth)
+      .then((data) => !cancelled && setContract(data))
+      .catch((e) => !cancelled && setError(e.message ?? "불러오지 못했습니다"))
+      .finally(() => !cancelled && setIsLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [id, yearMonth]);
+
+  // 보고 있는 달의 공휴일 조회
+  useEffect(() => {
+    let cancelled = false;
+    fetchHolidays(yearMonth)
+      .then((data) => !cancelled && setHolidays(data ?? []))
+      .catch(() => !cancelled && setHolidays([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [yearMonth]);
+
+  // 날짜를 바꾸면 입력 폼 상태 초기화
+  useEffect(() => {
+    setForm(EMPTY_FORM);
+    setFormError(null);
+    setSaved(false);
+    setShowForm(false);
+  }, [selectedDate]);
+
+  const extraFields = useMemo(() => buildExtraFields(contract), [contract]);
+  const calendarCells = useMemo(() => buildCalendarCells(viewDate), [viewDate]);
+  const payType = getPayType(contract?.target);
+
+  const holidayMap = useMemo(() => {
+    const map = new Map();
+    holidays.forEach((h) => map.set(h.date, h.dateName));
+    return map;
+  }, [holidays]);
+
+  const workRecords = contract?.thisMonthWorkRecords?.data ?? [];
+
+  /** workDay("YYYY-MM-DD") -> 해당 날짜의 근무 기록 배열 */
+  const recordsByDay = useMemo(() => {
+    const map = new Map();
+    workRecords.forEach((r) => {
+      const list = map.get(r.workDay) ?? [];
+      list.push(r);
+      map.set(r.workDay, list);
+    });
+    return map;
+  }, [workRecords]);
+
+  /** 이번 달 총 근무시간 / 총 급여 — 둘 다 서버 값(totalWorkTimeMinutes, totalSalary) 사용 */
+  const monthSummary = useMemo(() => {
+    const totalMinutes = Number(
+      contract?.thisMonthWorkRecords?.totalWorkTimeMinutes ?? 0,
+    );
+    const totalWage = Number(contract?.thisMonthWorkRecords?.grossSalary ?? 0);
+    return { totalMinutes, totalWage };
+  }, [contract]);
+
+  const selectedDateKey = toLocalDateString(selectedDate);
+  const selectedRecords = recordsByDay.get(selectedDateKey) ?? [];
+  const hasSelectedRecords = selectedRecords.length > 0;
+  const selectedHolidayName = holidayMap.get(selectedDateKey);
+  const selectedDaySummary = selectedRecords.reduce(
+    (acc, r) => {
+      acc.totalMinutes += Number(r.totalMinutes) || 0;
+      acc.wage += Number(r.wage) || 0;
+      return acc;
+    },
+    { totalMinutes: 0, wage: 0 },
+  );
+
+  function goToMonth(offset) {
+    setViewDate(
+      (prev) => new Date(prev.getFullYear(), prev.getMonth() + offset, 1),
+    );
+  }
+
+  function updateForm(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  /** "휴게시간 없음" 체크 토글 — 체크하면 입력값 비우고 비활성화 */
+  function toggleNoBreak(checked) {
+    setForm((prev) => ({
+      ...prev,
+      noBreak: checked,
+      breakStartTime: checked ? "" : prev.breakStartTime,
+      breakEndTime: checked ? "" : prev.breakEndTime,
+    }));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!form.startTime || !form.endTime) {
+      setFormError("출근/퇴근 시간을 입력해주세요.");
+      return;
+    }
+
+    if (!form.noBreak && (!form.breakStartTime || !form.breakEndTime)) {
+      setFormError(
+        "휴게 시작/종료 시간을 입력하거나 '휴게시간 없음'을 선택해주세요.",
+      );
+      return;
+    }
+
+    const payload = {
+      workingContractId: id,
+      workingDay: toLocalDateString(selectedDate),
+      startTime: toLocalTimeString(form.startTime),
+      endTime: toLocalTimeString(form.endTime),
+      breakStartTime: form.noBreak
+        ? null
+        : toLocalTimeString(form.breakStartTime),
+      breakEndTime: form.noBreak ? null : toLocalTimeString(form.breakEndTime),
+      overtimeMinutes: Number(form.overtimeMinutes || 0),
+      note: form.note || null,
+    };
+
+    setIsSaving(true);
+    try {
+      await createWorkRecord(payload);
+      setSaved(true);
+      setForm(EMPTY_FORM);
+      setShowForm(false);
+      // 저장 후 이번 달 데이터 다시 조회해서 달력/합계 갱신
+      const refreshed = await fetchWorkingContract(id, yearMonth);
+      setContract(refreshed);
+    } catch (err) {
+      setFormError(err.message ?? "근무 기록 저장에 실패했습니다.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <AppShell active="jobs">
+      <main className="min-w-0 flex-1">
+        {/* --- 상단 바 --- */}
+        <div className="mb-4 flex items-center gap-2">
+          <Link
+            to="/jobs"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-white/70"
+          >
+            <ChevronIcon dir="left" className="h-4 w-4" />
+          </Link>
+          <h1 className="font-serif text-lg text-[#1F2A44]">근무 시작</h1>
+        </div>
+
+        {isLoading && (
+          <div className="rounded-2xl border border-dashed border-[#E3DAC4] bg-white/50 px-4 py-10 text-center text-sm text-[#9A927C]">
+            불러오는 중...
+          </div>
+        )}
+
+        {error && !isLoading && (
+          <div className="rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-4 text-sm text-[#A24A2C]">
+            {error}
+          </div>
+        )}
+
+        {!isLoading && !error && contract && (
+          <>
+            {/* --- 기본 정보 카드 --- */}
+            <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-gradient-to-br from-[#F3E4C4] to-[#EAD8AE] p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EFE8D5] text-[#8B8471]">
+                      <Icon.building className="h-4 w-4" />
+                    </span>
+                    <h2 className="font-serif text-xl text-[#1F2A44]">
+                      {contract.workingPlace}
+                    </h2>
+                  </div>
+                  {contract.note && (
+                    <p className="mt-2 text-sm text-[#5C5136]">
+                      {contract.note}
+                    </p>
+                  )}
+                </div>
+                {payType && (
+                  <span className="whitespace-nowrap rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-[#5C5136]">
+                    {payType}
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-4 font-mono text-3xl font-bold tracking-tight text-[#1F2A44]">
+                ₩{KRW.format(contract.baseWage)}
+              </p>
+            </div>
+
+            {/* --- 더보기 --- */}
+            {extraFields.length > 0 && (
+              <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3DAC4] bg-white/80">
+                <button
+                  onClick={() => setShowMore((v) => !v)}
+                  className="flex w-full items-center justify-between px-5 py-3.5 text-sm font-medium text-[#3C4557] hover:bg-white"
+                >
+                  계약 정보 더보기
+                  <ChevronIcon
+                    dir={showMore ? "up" : "down"}
+                    className="h-4 w-4 text-[#9A927C]"
+                  />
+                </button>
+                {showMore && (
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-dashed border-[#E3DAC4] px-5 py-4 text-sm">
+                    {extraFields.map((f) => (
+                      <div key={f.label}>
+                        <dt className="text-xs text-[#9A927C]">{f.label}</dt>
+                        <dd className="mt-0.5 font-medium text-[#1F2A44]">
+                          {f.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+            )}
+
+            {/* --- 달력 --- */}
+            <div className="mt-5 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => goToMonth(-1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-[#F3E4C4]"
+                    aria-label="이전 달"
+                  >
+                    <ChevronIcon dir="left" className="h-4 w-4" />
+                  </button>
+                  <p className="font-serif text-xl text-[#1F2A44]">
+                    {viewDate.getFullYear()}년 {viewDate.getMonth() + 1}월
+                  </p>
+                  <button
+                    onClick={() => goToMonth(1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-[#F3E4C4]"
+                    aria-label="다음 달"
+                  >
+                    <ChevronIcon dir="right" className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* 이번 달 총 근무시간 / 총 급여 */}
+                <div className="rounded-xl bg-[#F5F1E6] px-3 py-2 text-right">
+                  <p className="text-xs text-[#9A927C]">
+                    {minutesToLabel(monthSummary.totalMinutes)}
+                  </p>
+                  <p className="font-mono text-sm font-bold text-[#1F2A44]">
+                    {KRW.format(monthSummary.totalWage)}원
+                  </p>
+                  <p className="mt-1 text-[10px] leading-tight text-[#B8AF97]">
+                    * 총 금액은 세전 금액이며,
+                    <br />총 근무시간은 근무+휴게+연장 시간을 포함합니다.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-7 text-center text-xs text-[#9A927C]">
+                {WEEK_DAYS.map((d) => (
+                  <div key={d} className="py-1.5">
+                    {d}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center text-sm">
+                {calendarCells.map((cellDate) => {
+                  const inMonth = cellDate.getMonth() === viewDate.getMonth();
+                  const isToday = isSameDay(cellDate, today);
+                  const isSelected = isSameDay(cellDate, selectedDate);
+                  const dateKey = toLocalDateString(cellDate);
+                  const holidayName = holidayMap.get(dateKey);
+                  const isHoliday = Boolean(holidayName);
+                  const dayRecords = recordsByDay.get(dateKey) ?? [];
+                  const hasRecords = dayRecords.length > 0;
+                  const dayTotals = dayRecords.reduce(
+                    (acc, r) => {
+                      acc.minutes += Number(r.totalMinutes) || 0;
+                      acc.wage += Number(r.wage) || 0;
+                      return acc;
+                    },
+                    { minutes: 0, wage: 0 },
+                  );
+
+                  return (
+                    <button
+                      key={cellDate.toISOString()}
+                      onClick={() => setSelectedDate(cellDate)}
+                      title={holidayName || undefined}
+                      className={[
+                        "flex h-[76px] flex-col items-center justify-start rounded-lg border py-1 transition-colors",
+                        isSelected
+                          ? "border-[#C1502E] bg-[#FBEAE3]"
+                          : "border-transparent hover:bg-[#F3E4C4]",
+                      ].join(" ")}
+                    >
+                      <span
+                        className={[
+                          "flex h-6 w-6 items-center justify-center rounded-full text-xs",
+                          !inMonth && "text-[#D8CFB6]",
+                          inMonth && !isHoliday && "text-[#3C4557]",
+                          inMonth &&
+                            isHoliday &&
+                            "font-semibold text-[#C1502E]",
+                          isToday && "ring-1 ring-[#4E7C6E]",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      >
+                        {cellDate.getDate()}
+                      </span>
+
+                      {hasRecords && (
+                        <div className="mt-1 flex w-full flex-col items-center gap-0.5">
+                          <span className="rounded bg-[#D89B4A] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                            {minutesToHM(dayTotals.minutes)}
+                          </span>
+                          <span className="font-mono text-[10px] font-medium text-[#5C5136]">
+                            {KRW.format(dayTotals.wage)}
+                          </span>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* --- 공휴일 목록 (해당 달) --- */}
+              {holidays.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] pt-3 text-xs text-[#9A927C]">
+                  {holidays.map((h) => (
+                    <span key={h.date}>
+                      {Number(h.date.split("-")[2])}일 · {h.dateName}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* --- 선택한 날짜 헤더 --- */}
+              <div className="mt-5 flex items-center justify-between border-t border-dashed border-[#E3DAC4] pt-4">
+                <div className="text-sm text-[#3C4557]">
+                  <span className="font-mono font-semibold text-[#1F2A44]">
+                    {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
+                  </span>{" "}
+                  ({WEEK_DAYS[selectedDate.getDay()]})
+                  {selectedHolidayName && (
+                    <span className="ml-2 rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
+                      {selectedHolidayName}
+                    </span>
+                  )}
+                  {hasSelectedRecords && (
+                    <span className="ml-2 font-medium text-[#5C5136]">
+                      {minutesToLabel(selectedDaySummary.totalMinutes)}
+                    </span>
+                  )}
+                </div>
+
+                {hasSelectedRecords ? (
+                  <span className="font-mono text-sm font-bold text-[#1F2A44]">
+                    {KRW.format(selectedDaySummary.wage)}원
+                  </span>
+                ) : (
+                  !showForm && (
+                    <button
+                      onClick={() => {
+                        setShowForm(true);
+                        setSaved(false);
+                      }}
+                      className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      <Icon.play className="h-3 w-3" />
+                      근무 시간 입력
+                    </button>
+                  )
+                )}
+              </div>
+
+              {/* --- 근무 기록 상세 (기록 있는 날짜) --- */}
+              {hasSelectedRecords && (
+                <div className="mt-3 space-y-2">
+                  {selectedRecords.map((r, idx) => {
+                    const nextDay = crossesMidnight(r.startTime, r.endTime);
+                    const workMinutes = r.normalMinutes + r.nightMinutes;
+                    const breakMinutes =
+                      r.breakNormalMinutes + r.breakNightMinutes;
+
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[#E3DAC4] bg-white px-4 py-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm text-[#3C4557]">
+                            {formatTimeKorean(r.startTime)} ~{" "}
+                            {nextDay && "익일 "}
+                            {formatTimeKorean(r.endTime)}{" "}
+                            <span className="text-xs text-[#9A927C]">
+                              ({minutesToLabel(r.totalMinutes)})
+                            </span>
+                          </p>
+                          <span className="font-mono text-sm font-semibold text-[#1F2A44]">
+                            {KRW.format(r.wage)}원
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9A927C]">
+                          <span>근무 {minutesToLabel(workMinutes)}</span>
+                          {breakMinutes > 0 && (
+                            <span>
+                              휴게 {formatTimeKorean(r.breakStartTime)} ~{" "}
+                              {formatTimeKorean(r.breakEndTime)} (
+                              {minutesToLabel(breakMinutes)})
+                            </span>
+                          )}
+                          {r.overtimeMinutes > 0 && (
+                            <span>
+                              연장 {minutesToLabel(r.overtimeMinutes)}
+                            </span>
+                          )}
+                          {r.nightMinutes > 0 && (
+                            <span>야간 {minutesToLabel(r.nightMinutes)}</span>
+                          )}
+                        </div>
+
+                        {r.note && (
+                          <p className="mt-2 text-xs text-[#9A927C]">
+                            메모: {r.note}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* --- 근무 기록 입력 폼 (기록 없는 날짜) --- */}
+              {showForm && !hasSelectedRecords && (
+                <form
+                  onSubmit={handleSubmit}
+                  className="mt-4 space-y-4 border-t border-dashed border-[#E3DAC4] pt-4"
+                >
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="text-xs text-[#9A927C]">
+                      출근 시간
+                      <input
+                        type="time"
+                        required
+                        value={form.startTime}
+                        onChange={(e) =>
+                          updateForm("startTime", e.target.value)
+                        }
+                        className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                      />
+                    </label>
+
+                    <label className="text-xs text-[#9A927C]">
+                      퇴근 시간
+                      <input
+                        type="time"
+                        required
+                        value={form.endTime}
+                        onChange={(e) => updateForm("endTime", e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                      />
+                    </label>
+
+                    {/* 근로시간 안내 */}
+                    <div className="col-span-2 rounded-xl bg-[#FFF8E8] px-3 py-2 text-xs text-[#8A6D3B]">
+                      <span className="font-medium">근로시간 안내:</span> 1일
+                      소정근로시간은 8시간이며, 8시간을 초과하여 근무한 시간은
+                      연장근로시간으로 규정됩니다.
+                    </div>
+                  </div>
+
+                  {/* --- 휴게 시간 --- */}
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-[#9A927C]">휴게 시간</span>
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#5C5136]">
+                        <input
+                          type="checkbox"
+                          checked={form.noBreak}
+                          onChange={(e) => toggleNoBreak(e.target.checked)}
+                          className="h-3.5 w-3.5 rounded border-[#E3DAC4] text-[#C1502E] focus:ring-[#D89B4A]"
+                        />
+                        휴게시간 없음
+                      </label>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-3">
+                      <input
+                        type="time"
+                        disabled={form.noBreak}
+                        required={!form.noBreak}
+                        value={form.breakStartTime}
+                        onChange={(e) =>
+                          updateForm("breakStartTime", e.target.value)
+                        }
+                        className="w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A] disabled:cursor-not-allowed disabled:bg-[#F5F1E6] disabled:text-[#C9C0A6]"
+                      />
+                      <input
+                        type="time"
+                        disabled={form.noBreak}
+                        required={!form.noBreak}
+                        value={form.breakEndTime}
+                        onChange={(e) =>
+                          updateForm("breakEndTime", e.target.value)
+                        }
+                        className="w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A] disabled:cursor-not-allowed disabled:bg-[#F5F1E6] disabled:text-[#C9C0A6]"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="block text-xs text-[#9A927C]">
+                    연장 근무(분)
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={form.overtimeMinutes}
+                      onKeyDown={(e) => {
+                        if (
+                          !/[0-9]/.test(e.key) &&
+                          ![
+                            "Backspace",
+                            "Delete",
+                            "ArrowLeft",
+                            "ArrowRight",
+                            "Tab",
+                          ].includes(e.key)
+                        ) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onChange={(e) =>
+                        updateForm(
+                          "overtimeMinutes",
+                          sanitizeDigits(e.target.value),
+                        )
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                    />
+                  </label>
+
+                  <label className="block text-xs text-[#9A927C]">
+                    메모
+                    <textarea
+                      rows={2}
+                      placeholder="특이사항이 있다면 적어주세요"
+                      value={form.note}
+                      onChange={(e) => updateForm("note", e.target.value)}
+                      className="mt-1 w-full resize-none rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                    />
+                  </label>
+
+                  {formError && (
+                    <p className="rounded-xl bg-[#FBEAE3] px-3 py-2 text-xs text-[#A24A2C]">
+                      {formError}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowForm(false);
+                        setForm(EMPTY_FORM);
+                        setFormError(null);
+                      }}
+                      className="rounded-xl px-4 py-2 text-xs font-medium text-[#9A927C] hover:text-[#3C4557]"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                    >
+                      {isSaving ? "저장 중..." : "저장"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {saved && !showForm && (
+                <p className="mt-4 rounded-xl border border-[#BFE0D6] bg-[#E7F0EC] px-3 py-2 text-xs font-medium text-[#4E7C6E]">
+                  근무 기록이 저장되었습니다.
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </main>
+    </AppShell>
+  );
+}

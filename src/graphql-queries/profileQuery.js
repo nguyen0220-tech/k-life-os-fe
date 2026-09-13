@@ -10,6 +10,9 @@ export const PROFILE_QUERY = gql`
       topikLevel
       topikExpire
       gpa
+      academicYear
+      certifiedUniversity
+
       avatarUrl
     }
   }

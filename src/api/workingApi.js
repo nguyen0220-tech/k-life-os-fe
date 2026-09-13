@@ -1,0 +1,114 @@
+// api/workingApi.js
+import { client } from "./apolloApi.js";
+import {
+  WORKING_CONTRACT_QUERY,
+  WORKING_OVERVIEW_QUERY,
+} from "../graphql-queries/workingQueries";
+import { computePaySchedule } from "../components/payScheduleUtils";
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+/**
+ * 근로계약(WorkingContract) 상세 + 해당 월 근무 기록(thisMonthWorkRecords) 조회
+ * @param {string|number} id - workingContract id
+ * @param {string} yearMonth - "YYYY-MM" 형식, 필수
+ */
+export async function fetchWorkingContract(id, yearMonth) {
+  if (!id || !yearMonth) {
+    throw new Error("id와 yearMonth는 필수입니다.");
+  }
+  const { data } = await client.query({
+    query: WORKING_CONTRACT_QUERY,
+    variables: { id, yearMonth },
+    fetchPolicy: "network-only",
+  });
+  return data.workingContract;
+}
+
+/**
+ * JobsPage(대시보드)용 근무지 목록 조회.
+ * BE가 thisMonthWorkLastDate/netSalary를 직접 내려주고, target(PayDayTarget
+ * union: PayDayDaily/PayDayWeekly/PayDayMonthly)으로 급여 주기 정보를 내려준다.
+ * 실제 "다음 급여일"은 target만으로는 BE가 계산해주지 않으므로
+ * computePaySchedule(payScheduleUtils.js)로 클라이언트에서 추정한다.
+ *
+ * @param {string} yearMonth - "YYYY-MM" 형식, 필수
+ * @returns {Promise<{ jobs: number, thisMonth: string, workplaces: Array }>}
+ */
+export async function fetchWorkplaces(yearMonth) {
+  if (!yearMonth) {
+    throw new Error("yearMonth는 필수입니다.");
+  }
+
+  const { data } = await client.query({
+    query: WORKING_OVERVIEW_QUERY,
+    variables: { yearMonth },
+    fetchPolicy: "network-only",
+  });
+
+  const overview = data?.workingContracts;
+  const contracts = overview?.data ?? [];
+
+  const workplaces = contracts.filter(Boolean).map((contract) => {
+    const { payDate } = computePaySchedule(contract.payCycle, contract.target);
+
+    return {
+      id: contract.id,
+      name: contract.workingPlace,
+      note: contract.note,
+      payCycle: contract.payCycle,
+      thisMonthWorkLastDate: contract.thisMonthWorkLastDate,
+      amount: contract.netSalary ?? 0,
+      payDate,
+    };
+  });
+
+  return {
+    jobs: overview?.jobs ?? workplaces.length,
+    thisMonth: overview?.thisMonth ?? yearMonth,
+    workplaces,
+  };
+}
+
+function authHeaders(extra = {}) {
+  const token = localStorage.getItem("accessToken"); // ⚠️ 프로젝트의 실제 토큰 저장 방식에 맞게 수정 필요
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
+}
+
+export async function createWorkingContract(payload) {
+  const res = await fetch(`${BASE_URL}/working/contract`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = json?.message || "근무지 등록에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  return json?.data;
+}
+
+export async function createWorkRecord(payload) {
+  const res = await fetch(`${BASE_URL}/working/record`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = json?.message || "근무 기록 등록에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  return json?.data;
+}
