@@ -70,6 +70,56 @@ export async function fetchWorkplaces(yearMonth) {
   };
 }
 
+/**
+ * 근로계약(WorkingContract) 수정
+ * @param {number|string} contractId - 수정할 계약 id (path variable)
+ * @param {{ workingPlace: string, note?: string }} payload
+ */
+export async function updateWorkingContract(contractId, payload) {
+  if (!contractId) {
+    throw new Error("contractId는 필수입니다.");
+  }
+
+  const res = await fetch(`${BASE_URL}/working/contract/${contractId}`, {
+    method: "PUT",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = json?.message || "근무지 수정에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  return json?.data;
+}
+
+/**
+ * 근로계약(WorkingContract) 삭제
+ * @param {number|string} contractId - 삭제할 계약 id
+ */
+export async function deleteWorkingContract(contractId) {
+  if (!contractId) {
+    throw new Error("contractId는 필수입니다.");
+  }
+
+  const res = await fetch(`${BASE_URL}/working/contract/${contractId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = json?.message || "근무지 삭제에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  return json?.data;
+}
+
 function authHeaders(extra = {}) {
   const token = localStorage.getItem("accessToken"); // ⚠️ 프로젝트의 실제 토큰 저장 방식에 맞게 수정 필요
   return {

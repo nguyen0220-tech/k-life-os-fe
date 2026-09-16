@@ -2,7 +2,11 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import AppShell from "../components/AppShell";
 import { Icon } from "../components/icons";
-import { fetchWorkplaces } from "../api/workingApi";
+import {
+  fetchWorkplaces,
+  updateWorkingContract,
+  deleteWorkingContract,
+} from "../api/workingApi";
 import { Link } from "react-router-dom";
 
 /**
@@ -12,6 +16,7 @@ import { Link } from "react-router-dom";
  * 급여일(payDate, 클라이언트에서 payScheduleUtils로 추정) · 마지막 근무일
  * (thisMonthWorkLastDate)을 통장/명세서(passbook) 느낌으로 보여준다.
  * 상단에서 이전/다음 달로 이동하며 각 월의 급여 현황을 조회할 수 있다.
+ * 수정(다이얼로그)/삭제 후에는 fetchWorkplaces()를 다시 호출해 목록을 새로고침한다.
  * -----------------------------------------------------------------------
  */
 
@@ -62,6 +67,100 @@ function formatYearMonthLabel(yearMonth) {
   return y && m ? `${y}년 ${Number(m)}월` : yearMonth;
 }
 
+/**
+ * 근무지 수정용 모달.
+ * workingPlace / note만 수정 가능 (contractId는 URL path로만 전달).
+ */
+function EditWorkplaceModal({ workplace, onClose, onSaved }) {
+  const [workingPlace, setWorkingPlace] = useState(workplace.name);
+  const [note, setNote] = useState(workplace.note ?? "");
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!workingPlace.trim()) {
+      setError("근무지명을 입력해주세요.");
+      return;
+    }
+    setIsSaving(true);
+    setError(null);
+    try {
+      await updateWorkingContract(workplace.id, {
+        workingPlace: workingPlace.trim(),
+        note: note.trim() || null,
+      });
+      await onSaved(); // 부모에서 fetchWorkplaces() 재호출
+      onClose();
+    } catch (err) {
+      setError(err.message ?? "수정에 실패했습니다.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="font-serif text-lg text-[#1F2A44]">근무지 수정</h2>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#5C5136]">
+              근무지명
+            </label>
+            <input
+              type="text"
+              value={workingPlace}
+              onChange={(e) => setWorkingPlace(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#E3DAC4] px-3 py-2 text-sm text-[#1F2A44] outline-none focus:border-[#9A927C]"
+              autoFocus
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#5C5136]">
+              메모
+            </label>
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={3}
+              className="mt-1 w-full rounded-xl border border-[#E3DAC4] px-3 py-2 text-sm text-[#1F2A44] outline-none focus:border-[#9A927C]"
+            />
+          </div>
+
+          {error && <p className="text-xs text-[#A24A2C]">{error}</p>}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSaving}
+              className="rounded-xl border border-[#E3DAC4] px-4 py-2 text-sm text-[#3C4557] hover:bg-[#F7F3E8]"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="rounded-xl bg-[#6E9C8F] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {isSaving ? "저장 중..." : "저장"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function JobsPage() {
   const [yearMonth, setYearMonth] = useState(() => toYearMonth(new Date()));
   const [workplaces, setWorkplaces] = useState([]);
@@ -69,18 +168,41 @@ export default function JobsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  // 수정 모달에 띄울 대상 근무지 (null이면 모달 닫힘)
+  const [editingWorkplace, setEditingWorkplace] = useState(null);
+  // 삭제 진행 중인 id (버튼 비활성화용)
+  const [deletingId, setDeletingId] = useState(null);
+
+  const loadWorkplaces = useCallback(async (ym) => {
     setIsLoading(true);
     setError(null);
-    fetchWorkplaces(yearMonth)
-      .then((overview) => {
+    try {
+      const overview = await fetchWorkplaces(ym);
+      setWorkplaces(overview.workplaces);
+      setJobsCount(overview.jobs);
+    } catch (e) {
+      setError(e.message ?? "불러오지 못했습니다");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const overview = await fetchWorkplaces(yearMonth);
         if (cancelled) return;
         setWorkplaces(overview.workplaces);
         setJobsCount(overview.jobs);
-      })
-      .catch((e) => !cancelled && setError(e.message ?? "불러오지 못했습니다"))
-      .finally(() => !cancelled && setIsLoading(false));
+      } catch (e) {
+        if (!cancelled) setError(e.message ?? "불러오지 못했습니다");
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -105,6 +227,27 @@ export default function JobsPage() {
     [],
   );
   const goToday = useCallback(() => setYearMonth(toYearMonth(new Date())), []);
+
+  const handleDelete = useCallback(
+    async (workplace) => {
+      if (!confirm(`"${workplace.name}"을(를) 삭제하시겠습니까?`)) return;
+      setDeletingId(workplace.id);
+      try {
+        await deleteWorkingContract(workplace.id);
+        await loadWorkplaces(yearMonth); // 삭제 후 목록 새로고침
+      } catch (e) {
+        alert(e.message ?? "삭제에 실패했습니다.");
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [loadWorkplaces, yearMonth],
+  );
+
+  const handleSaved = useCallback(
+    () => loadWorkplaces(yearMonth),
+    [loadWorkplaces, yearMonth],
+  );
 
   return (
     <AppShell active="jobs">
@@ -192,6 +335,7 @@ export default function JobsPage() {
               const accent = ACCENTS[i % ACCENTS.length];
               const isDailyPay = w.payCycle === "DAILY";
               const dday = !isDailyPay ? daysUntil(w.payDate) : null;
+              const isDeleting = deletingId === w.id;
 
               return (
                 <div
@@ -225,14 +369,23 @@ export default function JobsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-[#9A927C]">
-                        <button className="flex items-center gap-1 hover:text-[#3C4557]">
+                        <button
+                          type="button"
+                          onClick={() => setEditingWorkplace(w)}
+                          className="flex items-center gap-1 hover:text-[#3C4557]"
+                        >
                           <Icon.edit className="h-3.5 w-3.5" />
                           수정
                         </button>
                         <span>|</span>
-                        <button className="flex items-center gap-1 hover:text-[#C1502E]">
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(w)}
+                          disabled={isDeleting}
+                          className="flex items-center gap-1 hover:text-[#C1502E] disabled:opacity-50"
+                        >
                           <Icon.trash className="h-3.5 w-3.5" />
-                          삭제
+                          {isDeleting ? "삭제 중..." : "삭제"}
                         </button>
                       </div>
                     </div>
@@ -293,6 +446,14 @@ export default function JobsPage() {
             })}
         </div>
       </main>
+
+      {editingWorkplace && (
+        <EditWorkplaceModal
+          workplace={editingWorkplace}
+          onClose={() => setEditingWorkplace(null)}
+          onSaved={handleSaved}
+        />
+      )}
     </AppShell>
   );
 }
