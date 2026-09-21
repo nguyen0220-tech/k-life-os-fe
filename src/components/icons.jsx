@@ -265,4 +265,65 @@ export const Icon = {
       <path d="M8 5.5v13l11-6.5-11-6.5Z" />
     </svg>
   ),
+  clock: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  won: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <path
+        d="M8 9.3 10 15l2-4 2 4 2-5.7M7.4 11.6h9.2M7.9 13.9h8.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  check: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <path
+        d="m8.2 12.3 2.5 2.5 5-5.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  alert: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      {...p}
+    >
+      <path
+        d="M12 3.5 21 19.5H3L12 3.5Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M12 10v4" strokeLinecap="round" />
+      <circle cx="12" cy="16.7" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  ),
 };

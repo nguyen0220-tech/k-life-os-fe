@@ -32,6 +32,7 @@ export const WORKING_CONTRACT_QUERY = gql`
           nightShiftRate
           overtimeRate
           eligibleForWeeklyHolidayAllowance
+          contractualWorkingDays
         }
         ... on MonthlyWorking {
           payType
@@ -42,10 +43,12 @@ export const WORKING_CONTRACT_QUERY = gql`
           nightShiftRate
           overtimeRate
           eligibleForWeeklyHolidayAllowance
+          contractualWorkingDays
         }
       }
       thisMonthWorkRecords(yearMonth: $yearMonth) {
         data {
+          id
           startTime
           endTime
           workDay

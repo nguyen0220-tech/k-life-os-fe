@@ -14,19 +14,26 @@ import { createWorkingContract } from "../api/workingApi";
  *  - payCycle = DAILY  : baseWage, paidBreak 만 표시. payType은 DAILY(일급)로 고정.
  *  - payCycle = WEEKLY : 안내문구 + payDayOfWeek + baseWage + paidBreak +
  *                        weekendRate/holidayRate/nightShiftRate/overtimeRate(필수) +
- *                        eligibleForWeeklyHolidayAllowance. payType은 HOURLY(시급)로 고정.
+ *                        eligibleForWeeklyHolidayAllowance +
+ *                        contractualWorkingDays(주휴수당 대상일 때만). payType은 HOURLY(시급)로 고정.
  *  - payCycle = MONTHLY: WEEKLY와 동일하나 payDayOfWeek 대신
  *                        payDayOfMonth(선택, null 가능) + isEndOfMonthPay.
  *                        payType은 시급/일급/월급 중 자유롭게 선택 가능.
  *  - 세금/보험 섹션은 토글로 열고 닫음 (꺼져 있으면 관련 필드 전부 숨김)
  *  - 주말/휴일/야간/연장 수당(rate)은 최저시급 대비 비율(%)이며 WEEKLY/MONTHLY에서
  *    100 이상 필수 입력 (백엔드 @NotNull + @DecimalMin(100)).
+ *  - 계약 근무 요일(contractualWorkingDays)은 주휴수당 대상을 켰을 때만 체크박스로 표시.
+ *    꺼져 있으면 payload에 null 전송.
+ *  - "일급/월급 설정 시 주휴수당이 별도로 계산되지 않습니다." 문구는
+ *    MONTHLY 주기에서 payType이 DAILY 또는 MONTHLY일 때만 표시.
  *
  * 백엔드 요청 DTO 구조 (WorkingContractRequest 상속):
  *  - DAILY  : 공통 필드만 (payType, rate류 없음)
- *  - WEEKLY : payDayOfWeek, eligibleForWeeklyHolidayAllowance, 4개 rate 전부 필수
+ *  - WEEKLY : payDayOfWeek, eligibleForWeeklyHolidayAllowance, contractualWorkingDays,
+ *             4개 rate 전부 필수
  *  - MONTHLY: payType, isEndOfMonthPay, payDayOfMonth(null 가능),
- *             4개 rate 필수, eligibleForWeeklyHolidayAllowance 필수
+ *             4개 rate 필수, eligibleForWeeklyHolidayAllowance 필수,
+ *             contractualWorkingDays
  * -----------------------------------------------------------------------
  */
 
@@ -64,13 +71,15 @@ const INITIAL_FORM = {
   payDayOfWeek: "MONDAY",
 
   baseWage: "",
-  weekendRate: "",
-  holidayRate: "",
-  nightShiftRate: "",
-  overtimeRate: "",
+  // 주말/휴일/야간/연장 수당: 기본값 100 (= 가산 없음, 최저시급 대비 %)
+  weekendRate: "100",
+  holidayRate: "100",
+  nightShiftRate: "100",
+  overtimeRate: "100",
 
   paidBreak: false,
   eligibleForWeeklyHolidayAllowance: false,
+  contractualWorkingDays: [], // 계약 근무 요일 (주휴수당 대상일 때만 사용)
 
   nationalPension: false,
   healthInsurance: false,
@@ -133,6 +142,45 @@ function SelectInput({ className, ...props }) {
   );
 }
 
+// 요일 다중 선택 체크박스 그룹 (value: ["MONDAY", "WEDNESDAY", ...])
+function DayCheckboxGroup({ value, onChange }) {
+  function toggle(day) {
+    const next = value.includes(day)
+      ? value.filter((d) => d !== day)
+      : [...value, day];
+    // 월 → 일 순서를 유지해서 payload를 깔끔하게 유지
+    onChange(
+      DAY_OF_WEEK_OPTIONS.map((o) => o.value).filter((d) => next.includes(d)),
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {DAY_OF_WEEK_OPTIONS.map((opt) => {
+        const checked = value.includes(opt.value);
+        return (
+          <label
+            key={opt.value}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${
+              checked
+                ? "border-[#6E9C8F] bg-[#E7F0EC] text-[#4E7C6E]"
+                : "border-[#E3DAC4] bg-white text-[#3C4557] hover:bg-[#EFE8D5]"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => toggle(opt.value)}
+              className="h-4 w-4 accent-[#6E9C8F]"
+            />
+            {opt.label}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function NewWorkplacePage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [taxSectionEnabled, setTaxSectionEnabled] = useState(false);
@@ -161,6 +209,25 @@ export default function NewWorkplacePage() {
       else if (cycle === "MONTHLY") nextPayType = "HOURLY";
       return { ...prev, payCycle: cycle, payType: nextPayType };
     });
+  }
+
+  // 급여 형태 안내 문구
+  // "일급/월급 설정 시 ..." 경고는 월급 주기에서 일급(DAILY) 또는 월급(MONTHLY)을 선택했을 때만 표시
+  const showNoWeeklyHolidayWarning =
+    isMonthly && (form.payType === "DAILY" || form.payType === "MONTHLY");
+
+  let payTypeHint;
+  if (isDaily) {
+    payTypeHint = "일당은 일급으로 고정됩니다.";
+  } else if (isWeekly) {
+    payTypeHint =
+      "주급은 시급으로 고정됩니다. 주휴수당이 포함된 금액인지 확인해 주세요.";
+  } else {
+    payTypeHint =
+      "시급 · 일급 · 월급 중 선택할 수 있습니다. 주휴수당이 포함된 금액인지 확인해 주세요.";
+    if (showNoWeeklyHolidayWarning) {
+      payTypeHint += " 일급/월급 설정 시 주휴수당이 별도로 계산되지 않습니다.";
+    }
   }
 
   async function handleSubmit(e) {
@@ -192,6 +259,22 @@ export default function NewWorkplacePage() {
       }
     }
 
+    // 주휴수당 대상이면 계약 근무 요일을 1개 이상 선택해야 함
+    // (백엔드는 필수로 강제하지 않으므로, 비워도 되게 하려면 이 블록을 삭제하세요)
+    if (
+      showRateFields &&
+      form.eligibleForWeeklyHolidayAllowance &&
+      form.contractualWorkingDays.length === 0
+    ) {
+      alert("주휴수당 대상인 경우 계약 근무 요일을 1개 이상 선택해주세요.");
+      return;
+    }
+
+    // 주휴수당 대상일 때만 계약 근무 요일 전송, 아니면 null
+    const contractualWorkingDays = form.eligibleForWeeklyHolidayAllowance
+      ? form.contractualWorkingDays
+      : null;
+
     // --- payCycle별로 서로 다른 서브타입 shape 구성 ---
     const base = {
       workingPlace: form.workingPlace,
@@ -220,6 +303,7 @@ export default function NewWorkplacePage() {
         payDayOfWeek: form.payDayOfWeek,
         eligibleForWeeklyHolidayAllowance:
           form.eligibleForWeeklyHolidayAllowance,
+        contractualWorkingDays,
         weekendRate: Number(form.weekendRate),
         holidayRate: Number(form.holidayRate),
         nightShiftRate: Number(form.nightShiftRate),
@@ -243,6 +327,7 @@ export default function NewWorkplacePage() {
         overtimeRate: Number(form.overtimeRate),
         eligibleForWeeklyHolidayAllowance:
           form.eligibleForWeeklyHolidayAllowance,
+        contractualWorkingDays,
       };
     }
 
@@ -341,17 +426,7 @@ export default function NewWorkplacePage() {
 
             <div className="mt-4 space-y-4">
               {/* 급여 형태 (payType) — DAILY/WEEKLY는 고정, MONTHLY만 선택 가능 */}
-              <Field
-                label="급여 형태"
-                required
-                hint={
-                  isDaily
-                    ? "일당은 일급으로 고정됩니다."
-                    : isWeekly
-                      ? "주급은 시급으로 고정됩니다."
-                      : "시급 · 일급 · 월급 중 선택할 수 있습니다."
-                }
-              >
+              <Field label="급여 형태" required hint={payTypeHint}>
                 <SelectInput
                   value={form.payType}
                   onChange={(e) => update("payType", e.target.value)}
@@ -495,16 +570,34 @@ export default function NewWorkplacePage() {
                 />
               )}
 
-              {/* 주급/월급: 주휴수당 */}
+              {/* 주급/월급: 주휴수당 + 계약 근무 요일 */}
               {showRateFields && (
-                <ToggleSwitch
-                  label="주휴수당 대상"
-                  description="주 15시간 이상 근무 시 주휴수당을 받습니다."
-                  checked={form.eligibleForWeeklyHolidayAllowance}
-                  onChange={(v) =>
-                    update("eligibleForWeeklyHolidayAllowance", v)
-                  }
-                />
+                <>
+                  <ToggleSwitch
+                    label="주휴수당 대상"
+                    description="주 15시간 이상 근무 시 주휴수당을 받습니다."
+                    checked={form.eligibleForWeeklyHolidayAllowance}
+                    onChange={(v) =>
+                      update("eligibleForWeeklyHolidayAllowance", v)
+                    }
+                  />
+
+                  {form.eligibleForWeeklyHolidayAllowance && (
+                    <Field
+                      label="근무 요일 (선택하신 요일을 모두 근무한 경우 주휴수당이 발생합니다.
+                       매주 월요일부터 일요일까지 계산됩니다.)"
+                      required
+                      hint="근로계약서상 근무하기로 한 요일을 모두 선택하세요."
+                    >
+                      <DayCheckboxGroup
+                        value={form.contractualWorkingDays}
+                        onChange={(days) =>
+                          update("contractualWorkingDays", days)
+                        }
+                      />
+                    </Field>
+                  )}
+                </>
               )}
             </div>
           </section>

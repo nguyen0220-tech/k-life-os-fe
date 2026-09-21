@@ -162,3 +162,62 @@ export async function createWorkRecord(payload) {
 
   return json?.data;
 }
+
+/**
+ * 근무 기록(WorkRecord) 수정
+ * PUT /working/record/{recordId}
+ * @param {number|string} recordId - 수정할 근무 기록 id
+ * @param {{
+ *   startTime: string,          // "HH:mm:ss" (필수)
+ *   endTime: string,            // "HH:mm:ss" (필수)
+ *   breakStartTime?: string|null,
+ *   breakEndTime?: string|null,
+ *   overtimeMinutes: number,    // 0 ~ 1000 (필수)
+ *   note?: string|null
+ * }} payload
+ */
+export async function updateWorkRecord(recordId, payload) {
+  if (!recordId) {
+    throw new Error("recordId는 필수입니다.");
+  }
+
+  const res = await fetch(`${BASE_URL}/working/record/${recordId}`, {
+    method: "PUT",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = json?.message || "근무 기록 수정에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  return json?.data;
+}
+
+/**
+ * 근무 기록(WorkRecord) 삭제
+ * DELETE /working/record/{recordId}
+ * @param {number|string} recordId - 삭제할 근무 기록 id
+ */
+export async function deleteWorkRecord(recordId) {
+  if (!recordId) {
+    throw new Error("recordId는 필수입니다.");
+  }
+
+  const res = await fetch(`${BASE_URL}/working/record/${recordId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = json?.message || "근무 기록 삭제에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  return json?.data;
+}

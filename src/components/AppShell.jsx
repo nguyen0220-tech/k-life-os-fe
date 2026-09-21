@@ -18,10 +18,12 @@ export const MENU_ITEMS = [
  * AppShell
  * -----------------------------------------------------------------------
  * Layout dùng chung: Navbar (trên) + Sidebar menu (trái) + slot nội dung ở giữa/phải.
- * `active` = key trong MENU_ITEMS đang được chọn (vd: "home", "jobs").
+ * `active`     = key trong MENU_ITEMS đang được chọn (vd: "home", "jobs").
+ * `sidebarTop` = (tuỳ chọn) node hiển thị phía TRÊN menu ở sidebar trái
+ *                (vd: thẻ 학생증). Sidebar cuộn sticky theo cả khối này + menu.
  * Truyền children là phần nội dung chính (center + right column tuỳ page tự dựng).
  */
-export default function AppShell({ active, children }) {
+export default function AppShell({ active, sidebarTop, children }) {
   const [profile, setProfile] = useState(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -96,46 +98,51 @@ export default function AppShell({ active, children }) {
 
       {/* ---------------- BODY ---------------- */}
       <div className="mx-auto flex max-w-[1400px] gap-5 px-5 py-6">
-        {/* ============ LEFT: SIDEBAR 메뉴 ============ */}
+        {/* ============ LEFT: SIDEBAR (sidebarTop + 메뉴) ============ */}
         <aside className="hidden w-60 shrink-0 lg:block">
-          <nav className="sticky top-24 rounded-2xl border border-[#E3DAC4] bg-white/70 p-3">
-            <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
-              메뉴
-            </p>
-            <ul className="space-y-1">
-              {MENU_ITEMS.map((item) => {
-                const ItemIcon = item.icon;
-                const isActive = item.key === active;
-                const content = (
-                  <>
-                    <ItemIcon
-                      className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-[#EFE8D5]" : "text-[#6E9C8F]"}`}
-                    />
-                    <span className="flex-1 font-medium">{item.label}</span>
-                    {item.note && !isActive && (
-                      <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[10px] font-mono text-[#9A927C] group-hover:bg-white">
-                        {item.note}
-                      </span>
-                    )}
-                  </>
-                );
-                const className = `group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition
-                  ${isActive ? "bg-[#1F2A44] text-[#F7F3EA] shadow-sm" : "text-[#3C4557] hover:bg-[#EFE8D5]"}`;
+          {/* sticky đặt ở wrapper để thẻ phía trên và menu cuộn cùng nhau */}
+          <div className="sticky top-24 space-y-4">
+            {sidebarTop}
 
-                return (
-                  <li key={item.key}>
-                    {item.href ? (
-                      <a href={item.href} className={className}>
-                        {content}
-                      </a>
-                    ) : (
-                      <button className={className}>{content}</button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+            <nav className="rounded-2xl border border-[#E3DAC4] bg-white/70 p-3">
+              <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
+                메뉴
+              </p>
+              <ul className="space-y-1">
+                {MENU_ITEMS.map((item) => {
+                  const ItemIcon = item.icon;
+                  const isActive = item.key === active;
+                  const content = (
+                    <>
+                      <ItemIcon
+                        className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-[#EFE8D5]" : "text-[#6E9C8F]"}`}
+                      />
+                      <span className="flex-1 font-medium">{item.label}</span>
+                      {item.note && !isActive && (
+                        <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[10px] font-mono text-[#9A927C] group-hover:bg-white">
+                          {item.note}
+                        </span>
+                      )}
+                    </>
+                  );
+                  const className = `group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition
+                    ${isActive ? "bg-[#1F2A44] text-[#F7F3EA] shadow-sm" : "text-[#3C4557] hover:bg-[#EFE8D5]"}`;
+
+                  return (
+                    <li key={item.key}>
+                      {item.href ? (
+                        <a href={item.href} className={className}>
+                          {content}
+                        </a>
+                      ) : (
+                        <button className={className}>{content}</button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
         </aside>
 
         {/* ============ CENTER + RIGHT: nội dung riêng của từng page ============ */}

@@ -14,6 +14,12 @@ export const PROFILE_QUERY = gql`
       certifiedUniversity
 
       avatarUrl
+
+      weeklyWorkHours {
+        allowedWorkMinutes
+        totalWorkMinutes
+        timeStatus
+      }
     }
   }
 `;

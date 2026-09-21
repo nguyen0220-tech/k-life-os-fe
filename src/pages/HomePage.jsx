@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchProfile } from "../api/profileApi";
 import { Icon } from "../components/icons";
+import WeeklyWorkHoursCard from "../components/WeeklyWorkHoursCard";
+import ExpiryMeter from "../components/ExpiryMeter";
+import StudentCard from "../components/StudentCard";
 import AppShell from "../components/AppShell";
 
 /**
  * HomePage.jsx
  * -----------------------------------------------------------------------
- * Bố cục dùng chung (Navbar + Sidebar) giờ nằm trong AppShell.
- * HomePage chỉ còn chịu trách nhiệm cho phần nội dung riêng của trang "홈":
+ * Bố cục dùng chung (Navbar + Sidebar) nằm trong AppShell.
+ * HomePage chịu trách nhiệm cho phần nội dung riêng của trang "홈":
+ *   - Sidebar trái (trên cùng): thẻ 학생증 — truyền vào AppShell qua prop `sidebarTop`
  *   - Center: Lịch/Memo
- *   - Right: Thông tin học viên kiểu "thẻ sinh viên"
+ *   - Right: Visa, giờ làm thêm, học vấn
  *
  * Font gợi ý (thêm vào tailwind.config.js / global css nếu muốn đúng ý đồ):
  *   - Heading: "Noto Serif KR", serif
@@ -17,8 +21,14 @@ import AppShell from "../components/AppShell";
  *   - Mono:    "JetBrains Mono", monospace
  *
  * HomePage tự gọi profileApi.fetchProfile() (GraphQL) khi mount để lấy:
- *   fullName, visa, visaExpire, topikLevel, topikExpire, gpa, avatarUrl
+ *   fullName, visa, visaExpire, topikLevel, topikExpire, gpa, avatarUrl,
+ *   weeklyWorkHours { allowedWorkMinutes, totalWorkMinutes, timeStatus }
  * (Navbar trong AppShell cũng tự fetch profile riêng cho tên/avatar hiển thị ở đó.)
+ *
+ * Hiển thị dạng biểu đồ:
+ *   - ExpiryMeter          : thanh thời gian còn lại của visa / TOPIK
+ *   - WeeklyWorkHoursCard  : vòng tròn giờ làm thêm trong tuần (BE trả phút -> đổi sang giờ)
+ *
  * Phần memo lịch vẫn là state cục bộ (chưa có API lịch/memo) — xem TODO bên dưới.
  * Theo yêu cầu: KHÔNG hiển thị password, email, phone, role, isBlocked, enabled, createdAt.
  * -----------------------------------------------------------------------
@@ -85,14 +95,6 @@ function buildMonthGrid(year, month) {
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
 }
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const target = new Date(dateStr);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  target.setHours(0, 0, 0, 0);
-  return Math.round((target - today) / 86400000);
-}
 
 // =========================================================================
 
@@ -102,7 +104,6 @@ export default function HomePage() {
   const [profile, setProfile] = useState(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [profileError, setProfileError] = useState(null);
-  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,19 +177,20 @@ export default function HomePage() {
   }
 
   const isLanguageVisa = LANGUAGE_VISAS.has(user.visa);
-  const visaDday = daysUntil(user.visaExpire);
-  const topikDday = daysUntil(user.topikExpire);
-
-  const nameParts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
-  const initials =
-    nameParts.length > 0
-      ? (
-          nameParts[0][0] + (nameParts[nameParts.length - 1]?.[0] ?? "")
-        ).toUpperCase()
-      : "?";
 
   return (
-    <AppShell active="home">
+    <AppShell
+      active="home"
+      sidebarTop={
+        <StudentCard
+          fullName={user.fullName}
+          avatarUrl={user.avatarUrl}
+          isLanguageVisa={isLanguageVisa}
+          isLoading={isLoadingProfile}
+          error={profileError}
+        />
+      }
+    >
       {/* ============ CENTER: 개인 일정 / 메모 ============ */}
       <main className="min-w-0 flex-1">
         <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
@@ -324,49 +326,6 @@ export default function HomePage() {
       {/* ============ RIGHT: 학생 정보 (카드형) ============ */}
       <aside className="hidden w-80 shrink-0 xl:block">
         <div className="sticky top-24 space-y-4">
-          {/* --- Student card --- */}
-          <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-[#1F2A44] text-[#F7F3EA] shadow-sm">
-            <div className="flex items-center justify-between px-5 pt-4 text-[11px] font-mono uppercase tracking-widest text-[#B7C4D9]">
-              <span>학생증</span>
-              {profileError && (
-                <span className="text-[#E39B7B]">불러오기 오류</span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-4 px-5 pb-4 pt-3">
-              {user.avatarUrl && !avatarFailed ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={user.fullName ?? "avatar"}
-                  className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
-                  onError={() => setAvatarFailed(true)}
-                />
-              ) : (
-                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[#6E9C8F] font-serif text-xl text-white">
-                  {initials}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="truncate font-serif text-lg leading-tight">
-                  {isLoadingProfile
-                    ? "불러오는 중..."
-                    : profileError
-                      ? "불러오지 못함"
-                      : (user.fullName ?? "데이터 없음")}
-                </p>
-                {profileError && (
-                  <p className="truncate font-mono text-xs text-[#E39B7B]">
-                    {profileError}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div
-              className={`h-1.5 w-full ${isLanguageVisa ? "bg-[#6E9C8F]" : "bg-[#D89B4A]"}`}
-            />
-          </div>
-
           {/* --- Visa info --- */}
           <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
             <div className="mb-3 flex items-center gap-2">
@@ -389,25 +348,14 @@ export default function HomePage() {
               )}
             </div>
 
-            <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
-              <span className="text-xs text-[#8B8471]">비자 만료일</span>
-              <span className="font-mono text-sm text-[#212A3B]">
-                {user.visaExpire ?? "—"}
-              </span>
-            </div>
-
-            {visaDday !== null && (
-              <p
-                className={`mt-2 text-right text-xs font-medium ${
-                  visaDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
-                }`}
-              >
-                {visaDday >= 0
-                  ? `${visaDday}일 남음`
-                  : `${Math.abs(visaDday)}일 지남 (만료)`}
-              </p>
-            )}
+            <ExpiryMeter label="비자 만료일" expireDate={user.visaExpire} />
           </div>
+
+          {/* --- Weekly work hours (chart) --- */}
+          <WeeklyWorkHoursCard
+            data={user.weeklyWorkHours}
+            isLoading={isLoadingProfile}
+          />
 
           {/* --- TOPIK & GPA info --- */}
           <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
@@ -426,23 +374,11 @@ export default function HomePage() {
             </div>
 
             {user.topikExpire && (
-              <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
-                <span className="text-xs text-[#8B8471]">자격 만료일</span>
-                <span className="font-mono text-sm text-[#212A3B]">
-                  {user.topikExpire}
-                </span>
-              </div>
-            )}
-            {topikDday !== null && (
-              <p
-                className={`mt-2 text-right text-xs font-medium ${
-                  topikDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
-                }`}
-              >
-                {topikDday >= 0
-                  ? `${topikDday}일 남음`
-                  : `${Math.abs(topikDday)}일 지남 (만료)`}
-              </p>
+              <ExpiryMeter
+                label="자격 만료일"
+                expireDate={user.topikExpire}
+                windowDays={730}
+              />
             )}
 
             <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
