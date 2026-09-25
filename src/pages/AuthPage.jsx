@@ -14,6 +14,7 @@ import {
   TOPIK_OPTIONS,
   ACADEMIC_YEAR_OPTIONS,
 } from "../constants/enums";
+import { decodeJwtPayload } from "../components/jwt";
 
 const initialFormState = {
   username: "",
@@ -69,6 +70,12 @@ const secondaryLinkClass =
   "text-sm text-[#8a8f96] hover:text-[#e8c682] text-center transition-colors";
 const checkBtnClass =
   "px-4 py-3 text-sm font-medium text-[#e8c682] border border-[#e8c682]/50 rounded-lg hover:bg-[#e8c682]/10 whitespace-nowrap disabled:opacity-50 transition-colors";
+
+// Role -> đường dẫn điều hướng sau khi đăng nhập thành công
+const ROLE_REDIRECT = {
+  ROLE_ADMIN: "/admin",
+  ROLE_USER: "/home",
+};
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -217,9 +224,21 @@ function AuthPage() {
     try {
       if (mode === "login") {
         const result = await login(formData.username, formData.password);
-        localStorage.setItem("accessToken", result.data.accessToken);
-        localStorage.setItem("username", result.data.username);
-        navigate("/home");
+        const { accessToken, username } = result.data;
+
+        localStorage.setItem("accessToken", accessToken);
+        localStorage.setItem("username", username);
+
+        // accessToken 안에 role이 들어있으므로 여기서 바로 디코딩해서 사용
+        const payload = decodeJwtPayload(accessToken);
+        const role = payload?.role;
+
+        if (role) {
+          localStorage.setItem("role", role);
+        }
+
+        // role에 맞는 페이지로 이동. 알 수 없는 role이면 기본적으로 /home
+        navigate(ROLE_REDIRECT[role] || "/home");
       } else {
         const result = await register({
           username: formData.username,

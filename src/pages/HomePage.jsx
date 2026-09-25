@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchProfile } from "../api/profileApi";
+import { fetchHolidays } from "../api/holidayApi";
 import { Icon } from "../components/icons";
 import WeeklyWorkHoursCard from "../components/WeeklyWorkHoursCard";
 import ExpiryMeter from "../components/ExpiryMeter";
@@ -24,6 +25,10 @@ import AppShell from "../components/AppShell";
  *   fullName, visa, visaExpire, topikLevel, topikExpire, gpa, avatarUrl,
  *   weeklyWorkHours { allowedWorkMinutes, totalWorkMinutes, timeStatus }
  * (Navbar trong AppShell cũng tự fetch profile riêng cho tên/avatar hiển thị ở đó.)
+ *
+ * HomePage cũng gọi HOLIDAYS_QUERY (GraphQL) theo tháng đang xem để:
+ *   - Tô đỏ ngày lễ trong lịch (và hiện tên ngày lễ khi hover / trong danh sách bên dưới lịch)
+ *   - Chủ nhật cũng luôn được tô đỏ, không phụ thuộc vào danh sách ngày lễ
  *
  * Hiển thị dạng biểu đồ:
  *   - ExpiryMeter          : thanh thời gian còn lại của visa / TOPIK
@@ -74,6 +79,10 @@ function pad(n) {
 }
 function toKey(y, m, d) {
   return `${y}-${pad(m + 1)}-${pad(d)}`;
+}
+/** (year, month:0-indexed) -> "YYYY-MM" (GraphQL 쿼리용) */
+function toYearMonthString(year, month) {
+  return `${year}-${pad(month + 1)}`;
 }
 function buildMonthGrid(year, month) {
   const firstWeekday = new Date(year, month, 1).getDay();
@@ -145,6 +154,32 @@ export default function HomePage() {
   );
   const selectedMemos = memosByDay[selectedKey] || [];
 
+  // --- 공휴일 (보고 있는 달 기준으로 조회) ---
+  const yearMonth = useMemo(
+    () => toYearMonthString(viewYear, viewMonth),
+    [viewYear, viewMonth],
+  );
+  const [holidays, setHolidays] = useState([]);
+  const [isLoadingHolidays, setIsLoadingHolidays] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoadingHolidays(true);
+    fetchHolidays(yearMonth)
+      .then((data) => !cancelled && setHolidays(data ?? []))
+      .catch(() => !cancelled && setHolidays([]))
+      .finally(() => !cancelled && setIsLoadingHolidays(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [yearMonth]);
+
+  const holidayMap = useMemo(() => {
+    const map = new Map();
+    holidays.forEach((h) => map.set(h.date, h.dateName));
+    return map;
+  }, [holidays]);
+
   function goMonth(delta) {
     let m = viewMonth + delta;
     let y = viewYear;
@@ -177,6 +212,7 @@ export default function HomePage() {
   }
 
   const isLanguageVisa = LANGUAGE_VISAS.has(user.visa);
+  const selectedHolidayName = holidayMap.get(selectedKey);
 
   return (
     <AppShell
@@ -233,8 +269,11 @@ export default function HomePage() {
 
           {/* Weekday row */}
           <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-[#9A927C]">
-            {WEEKDAYS.map((w) => (
-              <div key={w} className="py-1.5">
+            {WEEKDAYS.map((w, i) => (
+              <div
+                key={w}
+                className={i === 0 ? "py-1.5 text-[#C1502E]" : "py-1.5"}
+              >
                 {w}
               </div>
             ))}
@@ -251,14 +290,21 @@ export default function HomePage() {
                 viewMonth === today.getMonth() &&
                 viewYear === today.getFullYear();
               const hasMemo = cell.inMonth && memosByDay[key]?.length > 0;
+              const columnIndex = idx % 7; // 0 = 일요일
+              const isSunday = columnIndex === 0;
+              const holidayName = cell.inMonth ? holidayMap.get(key) : null;
+              const isHoliday = Boolean(holidayName);
+              const isRedDay = cell.inMonth && (isSunday || isHoliday);
 
               return (
                 <button
                   key={idx}
                   onClick={() => selectDay(cell.day, cell.inMonth)}
                   disabled={!cell.inMonth}
+                  title={holidayName || undefined}
                   className={`relative aspect-square rounded-xl text-sm transition
                     ${!cell.inMonth ? "text-[#D8CFB6]" : "text-[#212A3B] hover:bg-[#EFE8D5]"}
+                    ${isRedDay && !isSelected ? "font-semibold text-[#C1502E]" : ""}
                     ${isSelected ? "bg-[#1F2A44] text-white hover:bg-[#1F2A44]" : ""}
                     ${isToday && !isSelected ? "ring-1 ring-[#6E9C8F]" : ""}
                   `}
@@ -274,13 +320,30 @@ export default function HomePage() {
               );
             })}
           </div>
+
+          {/* Holiday list (해당 달) */}
+          {!isLoadingHolidays && holidays.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] pt-3 text-xs text-[#9A927C]">
+              {holidays.map((h) => (
+                <span key={h.date} className="flex items-center gap-1">
+                  <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
+                  {Number(h.date.split("-")[2])}일 · {h.dateName}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Memo panel for selected day */}
         <div className="mt-5 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-serif text-lg text-[#1F2A44]">
+            <h3 className="flex items-center gap-2 font-serif text-lg text-[#1F2A44]">
               메모 · {selectedKey}
+              {selectedHolidayName && (
+                <span className="rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
+                  {selectedHolidayName}
+                </span>
+              )}
             </h3>
             <span className="rounded-full bg-[#EFE8D5] px-2.5 py-0.5 text-[11px] font-mono text-[#9A927C]">
               기능 7 — 메모 수정/삭제

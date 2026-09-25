@@ -2,6 +2,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import IntroPage from "./pages/IntroPage";
 import AuthPage from "./pages/AuthPage";
+import PageForAdmin from "./pages/PageForAdmin";
 import AccountVerificationPage from "./pages/AccountVerificationPage";
 import FindAccountPage from "./pages/FindAccountPage";
 import HomePage from "./pages/HomePage";
@@ -18,6 +19,8 @@ function App() {
       <Routes>
         <Route path="/" element={<IntroPage />} />
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/admin" element={<PageForAdmin />} />
+
         <Route
           path="/account-verification"
           element={<AccountVerificationPage />}

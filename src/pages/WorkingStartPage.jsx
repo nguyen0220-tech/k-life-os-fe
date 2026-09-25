@@ -707,8 +707,13 @@ export default function WorkStartPage() {
               </div>
 
               <div className="mt-4 grid grid-cols-7 text-center text-xs text-[#9A927C]">
-                {WEEK_DAYS.map((d) => (
-                  <div key={d} className="py-1.5">
+                {WEEK_DAYS.map((d, i) => (
+                  <div
+                    key={d}
+                    className={
+                      i === 0 ? "py-1.5 font-medium text-[#C1502E]" : "py-1.5"
+                    }
+                  >
                     {d}
                   </div>
                 ))}
@@ -722,6 +727,8 @@ export default function WorkStartPage() {
                   const dateKey = toLocalDateString(cellDate);
                   const holidayName = holidayMap.get(dateKey);
                   const isHoliday = Boolean(holidayName);
+                  const isSunday = cellDate.getDay() === 0;
+                  const isRedDay = isHoliday || isSunday;
                   const dayRecords = recordsByDay.get(dateKey) ?? [];
                   const hasRecords = dayRecords.length > 0;
                   const dayTotals = dayRecords.reduce(
@@ -749,10 +756,8 @@ export default function WorkStartPage() {
                         className={[
                           "flex h-6 w-6 items-center justify-center rounded-full text-xs",
                           !inMonth && "text-[#D8CFB6]",
-                          inMonth && !isHoliday && "text-[#3C4557]",
-                          inMonth &&
-                            isHoliday &&
-                            "font-semibold text-[#C1502E]",
+                          inMonth && !isRedDay && "text-[#3C4557]",
+                          inMonth && isRedDay && "font-semibold text-[#C1502E]",
                           isToday && "ring-1 ring-[#4E7C6E]",
                         ]
                           .filter(Boolean)
