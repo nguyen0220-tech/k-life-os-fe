@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { decodeJwtPayload } from "../components/jwt";
 import { Icon } from "../components/icons";
+import { logout as logoutApi } from "../api/authApi";
 import { fetchUsers, blockUser, unblockUser } from "../api/userApi";
 import { fetchYearlyHolidays, updateYearlyHolidays } from "../api/holidayApi";
 
@@ -11,7 +12,7 @@ const cardClass =
   "rounded-[18px] p-6 border border-white/10 bg-[rgba(28,31,36,0.6)] backdrop-blur-xl";
 const goldText = "text-[#e8c682]";
 const dangerBtnClass =
-  "flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-[#f2ead9] border border-white/15 hover:border-red-400/60 hover:text-red-400 transition-colors";
+  "flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-[#f2ead9] border border-white/15 hover:border-red-400/60 hover:text-red-400 transition-colors disabled:opacity-50 disabled:hover:border-white/15 disabled:hover:text-[#f2ead9]";
 const inputClass =
   "px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-[#f2ead9] placeholder-[#6b7178] text-sm outline-none transition-colors focus:border-[#e8c682] focus:bg-white/10";
 const outlineBtnClass =
@@ -25,6 +26,7 @@ const STAT_ICONS = [Icon.users, Icon.visa, Icon.building, Icon.plus];
 function PageForAdmin() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Bảo vệ tối thiểu ở phía client: nếu không có token hoặc role không phải
   // ROLE_ADMIN thì đá về trang đăng nhập. Việc bảo vệ thật sự vẫn phải nằm ở server.
@@ -40,11 +42,17 @@ function PageForAdmin() {
     setUsername(localStorage.getItem("username") || payload?.username || "");
   }, [navigate]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("username");
-    localStorage.removeItem("role");
-    navigate("/login", { replace: true });
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      // authApi.logout()이 서버에 /auth/logout 호출 + accessToken/username 정리까지 처리함.
+      await logoutApi();
+    } finally {
+      // role은 authApi.logout()에서 지워주지 않으므로 여기서 별도로 정리
+      localStorage.removeItem("role");
+      navigate("/login", { replace: true });
+    }
   };
 
   // ===== 회원 목록 관리 =====
@@ -226,9 +234,13 @@ function PageForAdmin() {
               <Icon.user className="w-4 h-4" />
               {username && `${username}님`}
             </span>
-            <button onClick={handleLogout} className={dangerBtnClass}>
+            <button
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className={dangerBtnClass}
+            >
               <Icon.logout className="w-4 h-4" />
-              로그아웃
+              {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
             </button>
           </div>
         </div>
