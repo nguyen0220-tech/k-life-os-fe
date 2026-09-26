@@ -30,7 +30,7 @@ function PageForAdmin() {
     const payload = decodeJwtPayload(token);
 
     if (!token || payload?.role !== "ROLE_ADMIN") {
-      navigate("/auth", { replace: true });
+      navigate("/login", { replace: true });
       return;
     }
 
@@ -41,7 +41,7 @@ function PageForAdmin() {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("username");
     localStorage.removeItem("role");
-    navigate("/auth", { replace: true });
+    navigate("/login", { replace: true });
   };
 
   // ===== 회원 목록 관리 =====
