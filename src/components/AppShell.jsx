@@ -14,6 +14,20 @@ export const MENU_ITEMS = [
   { key: "settings", label: "설정", icon: Icon.gear, note: "기능 6" },
 ];
 
+// Logo mark dùng chung cho navbar và drawer mobile
+function BrandLogo({ size = "h-9 w-9" }) {
+  return (
+    <div
+      className={`relative grid ${size} shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#1F2A44] to-[#2C3A5C] text-[#F7F3EA] shadow-sm ring-1 ring-[#6E9C8F]/40`}
+    >
+      <span className="font-serif text-base font-semibold leading-none tracking-tight">
+        K
+      </span>
+      <span className="absolute -bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-[#6E9C8F]" />
+    </div>
+  );
+}
+
 /**
  * AppShell
  * -----------------------------------------------------------------------
@@ -138,11 +152,9 @@ export default function AppShell({ active, sidebarTop, children }) {
           </button>
 
           <a href="/" className="flex items-center gap-2.5">
-            <div className="grid h-9 w-9 place-items-center rounded-md bg-[#1F2A44] text-[#F7F3EA]">
-              <span className="font-serif text-sm tracking-wide">한</span>
-            </div>
+            <BrandLogo />
             <span className="font-serif text-lg tracking-tight text-[#1F2A44]">
-              StudyPass
+              KLifeOS
             </span>
           </a>
 
@@ -196,9 +208,12 @@ export default function AppShell({ active, sidebarTop, children }) {
           ${isMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="flex h-16 items-center justify-between border-b border-[#E3DAC4] px-4">
-          <span className="font-serif text-lg tracking-tight text-[#1F2A44]">
-            StudyPass
-          </span>
+          <div className="flex items-center gap-2.5">
+            <BrandLogo size="h-8 w-8" />
+            <span className="font-serif text-lg tracking-tight text-[#1F2A44]">
+              KLifeOS
+            </span>
+          </div>
           <button
             onClick={() => setIsMenuOpen(false)}
             aria-label="메뉴 닫기"

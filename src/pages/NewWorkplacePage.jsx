@@ -93,10 +93,13 @@ const INITIAL_FORM = {
 };
 
 // ---------- 작은 UI 헬퍼 ----------
-function Field({ label, required, hint, children }) {
+function Field({ label, required, hint, icon: FieldIcon, children }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-[#3C4557]">
+      <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-[#3C4557]">
+        {FieldIcon && (
+          <FieldIcon className="h-3.5 w-3.5 shrink-0 text-[#9A927C]" />
+        )}
         {label}
         {required && <span className="ml-0.5 text-[#C1502E]">*</span>}
       </label>
@@ -354,6 +357,9 @@ export default function NewWorkplacePage() {
           >
             <Icon.chevronLeft className="h-4 w-4" />
           </a>
+          <div className="grid h-9 w-9 place-items-center rounded-full bg-[#1F2A44] text-[#F7F3EA]">
+            <Icon.briefcase className="h-4 w-4" />
+          </div>
           <div>
             <h1 className="font-serif text-xl text-[#1F2A44]">
               새 근무지 등록
@@ -367,11 +373,12 @@ export default function NewWorkplacePage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* --- 근무지 정보 --- */}
           <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-            <h2 className="mb-4 font-serif text-base text-[#1F2A44]">
+            <h2 className="mb-4 flex items-center gap-2 font-serif text-base text-[#1F2A44]">
+              <Icon.building className="h-4.5 w-4.5 text-[#6E9C8F]" />
               근무지 정보
             </h2>
             <div className="space-y-4">
-              <Field label="근무지" required>
+              <Field label="근무지" required icon={Icon.building}>
                 <TextInput
                   value={form.workingPlace}
                   onChange={(e) => update("workingPlace", e.target.value)}
@@ -379,7 +386,7 @@ export default function NewWorkplacePage() {
                   required
                 />
               </Field>
-              <Field label="메모" hint="선택 입력입니다.">
+              <Field label="메모" hint="선택 입력입니다." icon={Icon.edit}>
                 <textarea
                   value={form.note}
                   onChange={(e) => update("note", e.target.value)}
@@ -393,12 +400,13 @@ export default function NewWorkplacePage() {
 
           {/* --- 급여 정보 --- */}
           <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-            <h2 className="mb-4 font-serif text-base text-[#1F2A44]">
+            <h2 className="mb-4 flex items-center gap-2 font-serif text-base text-[#1F2A44]">
+              <Icon.won className="h-4.5 w-4.5 text-[#6E9C8F]" />
               급여 정보
             </h2>
 
             {/* 급여 주기 (payCycle) */}
-            <Field label="급여 주기" required>
+            <Field label="급여 주기" required icon={Icon.calendar}>
               <div className="grid grid-cols-3 gap-2">
                 {PAY_CYCLE_OPTIONS.map((opt) => (
                   <button
@@ -419,14 +427,20 @@ export default function NewWorkplacePage() {
 
             {/* 주급 안내 문구 */}
             {isWeekly && (
-              <p className="mt-3 rounded-xl bg-[#E7F0EC] px-3.5 py-2.5 text-xs text-[#4E7C6E]">
+              <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#E7F0EC] px-3.5 py-2.5 text-xs text-[#4E7C6E]">
+                <Icon.calendar className="h-3.5 w-3.5 shrink-0" />
                 정산 기간은 <strong>월요일 - 일요일</strong> 입니다.
               </p>
             )}
 
             <div className="mt-4 space-y-4">
               {/* 급여 형태 (payType) — DAILY/WEEKLY는 고정, MONTHLY만 선택 가능 */}
-              <Field label="급여 형태" required hint={payTypeHint}>
+              <Field
+                label="급여 형태"
+                required
+                hint={payTypeHint}
+                icon={Icon.won}
+              >
                 <SelectInput
                   value={form.payType}
                   onChange={(e) => update("payType", e.target.value)}
@@ -447,7 +461,7 @@ export default function NewWorkplacePage() {
 
               {/* 주급: 지급 요일 */}
               {isWeekly && (
-                <Field label="지급 요일" required>
+                <Field label="지급 요일" required icon={Icon.calendar}>
                   <SelectInput
                     value={form.payDayOfWeek}
                     onChange={(e) => update("payDayOfWeek", e.target.value)}
@@ -473,6 +487,7 @@ export default function NewWorkplacePage() {
                   <Field
                     label="지급일"
                     hint="선택 입력입니다. 말일 지급을 켜면 비워둘 수 있어요."
+                    icon={Icon.calendar}
                   >
                     <NumberInput
                       min={1}
@@ -488,7 +503,7 @@ export default function NewWorkplacePage() {
               )}
 
               {/* 기본급 — 세 주기 공통 */}
-              <Field label="기본급" required>
+              <Field label="기본급" required icon={Icon.won}>
                 <NumberInput
                   min={0}
                   suffix="원"
@@ -505,6 +520,7 @@ export default function NewWorkplacePage() {
                     label="주말 수당"
                     required
                     hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                    icon={Icon.percent}
                   >
                     <NumberInput
                       min={100}
@@ -519,6 +535,7 @@ export default function NewWorkplacePage() {
                     label="휴일 수당"
                     required
                     hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                    icon={Icon.percent}
                   >
                     <NumberInput
                       min={100}
@@ -533,6 +550,7 @@ export default function NewWorkplacePage() {
                     label="야간 수당"
                     required
                     hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                    icon={Icon.clock}
                   >
                     <NumberInput
                       min={100}
@@ -547,6 +565,7 @@ export default function NewWorkplacePage() {
                     label="연장 수당"
                     required
                     hint="최저시급 대비 비율(%)입니다. 100 이상 입력하세요."
+                    icon={Icon.percent}
                   >
                     <NumberInput
                       min={100}
@@ -588,6 +607,7 @@ export default function NewWorkplacePage() {
                        매주 월요일부터 일요일까지 계산됩니다.)"
                       required
                       hint="근로계약서상 근무하기로 한 요일을 모두 선택하세요."
+                      icon={Icon.calendar}
                     >
                       <DayCheckboxGroup
                         value={form.contractualWorkingDays}
@@ -606,7 +626,8 @@ export default function NewWorkplacePage() {
           <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-serif text-base text-[#1F2A44]">
+                <h2 className="flex items-center gap-2 font-serif text-base text-[#1F2A44]">
+                  <Icon.shield className="h-4.5 w-4.5 text-[#6E9C8F]" />
                   세금 · 보험
                 </h2>
                 <p className="text-xs text-[#9A927C]">
@@ -657,6 +678,7 @@ export default function NewWorkplacePage() {
                   <Field
                     label="기타 공제율"
                     hint="기타 세금이나 공제 항목이 있다면 총 비율(%)을 입력하세요."
+                    icon={Icon.percent}
                   >
                     <NumberInput
                       suffix="%"
@@ -671,6 +693,7 @@ export default function NewWorkplacePage() {
                   <Field
                     label="수동 입력 설명"
                     hint="입력한 총 비율에 포함된 세금·공제 항목을 적어주세요."
+                    icon={Icon.edit}
                   >
                     <TextInput
                       value={form.manualEntryDesc}
@@ -686,7 +709,10 @@ export default function NewWorkplacePage() {
           </section>
 
           {submitError && (
-            <p className="text-sm text-[#C1502E]">{submitError}</p>
+            <p className="flex items-center gap-1.5 text-sm text-[#C1502E]">
+              <Icon.alert className="h-4 w-4 shrink-0" />
+              {submitError}
+            </p>
           )}
 
           {/* --- 하단 버튼 --- */}
@@ -700,9 +726,16 @@ export default function NewWorkplacePage() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-[#1F2A44] px-5 py-2.5 text-sm font-medium text-[#F7F3EA] hover:bg-[#2C3A5C] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex items-center gap-1.5 rounded-xl bg-[#1F2A44] px-5 py-2.5 text-sm font-medium text-[#F7F3EA] hover:bg-[#2C3A5C] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "저장 중..." : "저장"}
+              {submitting ? (
+                "저장 중..."
+              ) : (
+                <>
+                  <Icon.check className="h-4 w-4" />
+                  저장
+                </>
+              )}
             </button>
           </div>
         </form>

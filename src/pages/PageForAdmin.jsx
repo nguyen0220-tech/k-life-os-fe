@@ -11,13 +11,16 @@ const cardClass =
   "rounded-[18px] p-6 border border-white/10 bg-[rgba(28,31,36,0.6)] backdrop-blur-xl";
 const goldText = "text-[#e8c682]";
 const dangerBtnClass =
-  "px-4 py-2 rounded-lg text-sm font-medium text-[#f2ead9] border border-white/15 hover:border-red-400/60 hover:text-red-400 transition-colors";
+  "flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-[#f2ead9] border border-white/15 hover:border-red-400/60 hover:text-red-400 transition-colors";
 const inputClass =
   "px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-[#f2ead9] placeholder-[#6b7178] text-sm outline-none transition-colors focus:border-[#e8c682] focus:bg-white/10";
 const outlineBtnClass =
   "px-4 py-3 text-sm font-medium text-[#e8c682] border border-[#e8c682]/50 rounded-lg hover:bg-[#e8c682]/10 whitespace-nowrap disabled:opacity-50 transition-colors";
 const solidGoldBtnClass =
-  "px-4 py-3 rounded-lg font-semibold text-sm text-[#241a08] bg-gradient-to-r from-[#e8c682] to-[#a9762f] hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98] whitespace-nowrap";
+  "flex items-center justify-center gap-1.5 px-4 py-3 rounded-lg font-semibold text-sm text-[#241a08] bg-gradient-to-r from-[#e8c682] to-[#a9762f] hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98] whitespace-nowrap";
+
+// Icon dùng cho từng ô thống kê (map theo thứ tự stats bên dưới)
+const STAT_ICONS = [Icon.users, Icon.visa, Icon.building, Icon.plus];
 
 function PageForAdmin() {
   const navigate = useNavigate();
@@ -212,16 +215,19 @@ function PageForAdmin() {
             <Link to="/" className="text-lg font-bold text-white">
               KLifeOS
             </Link>
-            <span className="text-xs px-2 py-1 rounded-full border border-[#e8c682]/40 text-[#e8c682]">
+            <span className="flex items-center gap-1 text-xs px-2 py-1 rounded-full border border-[#e8c682]/40 text-[#e8c682]">
+              <Icon.shield className="w-3.5 h-3.5" />
               Admin
             </span>
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="text-sm text-[#8a8f96]">
+            <span className="flex items-center gap-1.5 text-sm text-[#8a8f96]">
+              <Icon.user className="w-4 h-4" />
               {username && `${username}님`}
             </span>
             <button onClick={handleLogout} className={dangerBtnClass}>
+              <Icon.logout className="w-4 h-4" />
               로그아웃
             </button>
           </div>
@@ -230,7 +236,8 @@ function PageForAdmin() {
 
       <main className="max-w-6xl mx-auto px-6 py-10 flex flex-col gap-10">
         <div>
-          <h1 className="text-2xl font-semibold text-[#f5f0e6]">
+          <h1 className="text-2xl font-semibold text-[#f5f0e6] flex items-center gap-2">
+            <Icon.gear className="w-6 h-6 text-[#e8c682]" />
             관리자 대시보드
           </h1>
           <p className="text-sm text-[#8a8f96] mt-1">
@@ -240,20 +247,29 @@ function PageForAdmin() {
 
         {/* Stat cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s) => (
-            <div key={s.label} className={cardClass}>
-              <p className="text-xs text-[#8a8f96]">{s.label}</p>
-              <p className={`text-3xl font-semibold mt-2 ${goldText}`}>
-                {s.value}
-              </p>
-            </div>
-          ))}
+          {stats.map((s, i) => {
+            const StatIcon = STAT_ICONS[i];
+            return (
+              <div key={s.label} className={cardClass}>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-[#8a8f96]">{s.label}</p>
+                  {StatIcon && (
+                    <StatIcon className="w-4 h-4 text-[#e8c682]/70 shrink-0" />
+                  )}
+                </div>
+                <p className={`text-3xl font-semibold mt-2 ${goldText}`}>
+                  {s.value}
+                </p>
+              </div>
+            );
+          })}
         </div>
 
         {/* 회원 목록 */}
         <div className={cardClass}>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold text-[#f5f0e6]">
+            <h2 className="text-base font-semibold text-[#f5f0e6] flex items-center gap-2">
+              <Icon.users className="w-4.5 h-4.5 text-[#e8c682]" />
               회원 목록
             </h2>
             <span className="text-xs text-[#5c6066]">
@@ -262,7 +278,8 @@ function PageForAdmin() {
           </div>
 
           {actionError && (
-            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg">
+            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg flex items-center gap-2">
+              <Icon.alert className="w-4 h-4 shrink-0" />
               {actionError}
             </div>
           )}
@@ -296,7 +313,10 @@ function PageForAdmin() {
                       colSpan={7}
                       className="px-4 py-8 text-center text-red-400"
                     >
-                      {usersError}
+                      <span className="inline-flex items-center gap-1.5">
+                        <Icon.alert className="w-4 h-4" />
+                        {usersError}
+                      </span>
                     </td>
                   </tr>
                 ) : users.length === 0 ? (
@@ -326,10 +346,15 @@ function PageForAdmin() {
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={
+                          className={`inline-flex items-center gap-1 ${
                             u.isBlocked ? "text-red-400" : "text-[#7fd99a]"
-                          }
+                          }`}
                         >
+                          {u.isBlocked ? (
+                            <Icon.lock className="w-3.5 h-3.5" />
+                          ) : (
+                            <Icon.check className="w-3.5 h-3.5" />
+                          )}
                           {u.isBlocked ? "차단됨" : "정상"}
                         </span>
                       </td>
@@ -391,7 +416,8 @@ function PageForAdmin() {
         {/* 공휴일 관리: 외부 API 데이터 조회 및 DB 업데이트 */}
         <div className={cardClass}>
           <div className="mb-4">
-            <h2 className="text-base font-semibold text-[#f5f0e6]">
+            <h2 className="text-base font-semibold text-[#f5f0e6] flex items-center gap-2">
+              <Icon.calendar className="w-4.5 h-4.5 text-[#e8c682]" />
               공휴일 관리
             </h2>
             <p className="text-xs text-[#8a8f96] mt-1">
@@ -401,21 +427,25 @@ function PageForAdmin() {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-            <input
-              type="number"
-              inputMode="numeric"
-              placeholder="연도 (예: 2026)"
-              value={holidayYear}
-              onChange={handleHolidayYearChange}
-              className={`${inputClass} sm:w-40`}
-            />
+            <div className="relative sm:w-40">
+              <Icon.calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8a8f96] pointer-events-none" />
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="연도 (예: 2026)"
+                value={holidayYear}
+                onChange={handleHolidayYearChange}
+                className={`${inputClass} w-full pl-10`}
+              />
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleViewHolidays}
                 disabled={holidayLoading}
-                className={outlineBtnClass}
+                className={`${outlineBtnClass} flex items-center gap-1.5`}
               >
+                <Icon.search className="w-4 h-4" />
                 {holidayLoading ? "조회 중..." : "데이터 보기"}
               </button>
               <button
@@ -424,23 +454,27 @@ function PageForAdmin() {
                 disabled={updateLoading}
                 className={solidGoldBtnClass}
               >
+                <Icon.check className="w-4 h-4" />
                 {updateLoading ? "업데이트 중..." : "데이터 업데이트"}
               </button>
             </div>
           </div>
 
           {holidayError && (
-            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg">
+            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg flex items-center gap-2">
+              <Icon.alert className="w-4 h-4 shrink-0" />
               {holidayError}
             </div>
           )}
           {updateError && (
-            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg">
+            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg flex items-center gap-2">
+              <Icon.alert className="w-4 h-4 shrink-0" />
               {updateError}
             </div>
           )}
           {updateMessage && (
-            <div className="mb-4 px-4 py-2 bg-green-500/10 text-green-400 text-sm rounded-lg">
+            <div className="mb-4 px-4 py-2 bg-green-500/10 text-green-400 text-sm rounded-lg flex items-center gap-2">
+              <Icon.check className="w-4 h-4 shrink-0" />
               {updateMessage}
             </div>
           )}
@@ -516,7 +550,8 @@ function PageForAdmin() {
               className={`${inputClass} w-full resize-none mb-4`}
             />
             {actionError && (
-              <div className="mb-4 px-3 py-2 bg-red-500/10 text-red-400 text-xs rounded-lg">
+              <div className="mb-4 px-3 py-2 bg-red-500/10 text-red-400 text-xs rounded-lg flex items-center gap-1.5">
+                <Icon.alert className="w-3.5 h-3.5 shrink-0" />
                 {actionError}
               </div>
             )}
@@ -533,8 +568,9 @@ function PageForAdmin() {
                 type="button"
                 onClick={handleConfirmBlock}
                 disabled={blockSubmitting}
-                className="px-4 py-3 rounded-lg font-semibold text-sm text-white bg-red-500 hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98] whitespace-nowrap"
+                className="flex items-center gap-1.5 px-4 py-3 rounded-lg font-semibold text-sm text-white bg-red-500 hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98] whitespace-nowrap"
               >
+                <Icon.lock className="w-4 h-4" />
                 {blockSubmitting ? "처리 중..." : "차단하기"}
               </button>
             </div>
