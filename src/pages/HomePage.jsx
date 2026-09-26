@@ -36,6 +36,12 @@ import AppShell from "../components/AppShell";
  *
  * Phần memo lịch vẫn là state cục bộ (chưa có API lịch/memo) — xem TODO bên dưới.
  * Theo yêu cầu: KHÔNG hiển thị password, email, phone, role, isBlocked, enabled, createdAt.
+ *
+ * RESPONSIVE (thông tin bên phải: 비자/근무시간/학업정보):
+ *   - >= xl: hiển thị dạng cột sidebar cố định bên phải (như cũ).
+ *   - < xl: cột phải bị ẩn (không đủ chỗ để xếp ngang với center), nội dung
+ *     được render lại y hệt ngay DƯỚI phần lịch/memo trong luồng chính (`renderProfileInfo`),
+ *     để không bị mất thông tin trên mobile/tablet.
  * -----------------------------------------------------------------------
  */
 
@@ -214,6 +220,86 @@ export default function HomePage() {
   const isLanguageVisa = LANGUAGE_VISAS.has(user.visa);
   const selectedHolidayName = holidayMap.get(selectedKey);
 
+  // ---------------------------------------------------------------------
+  // Khối thông tin 비자/근무시간/학업정보 — dùng chung cho cả bản desktop
+  // (sidebar phải, >= xl) và bản mobile (dưới lịch, < xl) để không lặp code 2 nơi.
+  // ---------------------------------------------------------------------
+  function renderProfileInfo() {
+    return (
+      <>
+        {/* --- Visa info --- */}
+        <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Icon.visa className="h-4 w-4 text-[#6E9C8F]" />
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+              비자 정보
+            </h4>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="font-serif text-base text-[#1F2A44]">
+              {isLoadingProfile
+                ? "불러오는 중..."
+                : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
+            </span>
+            {isLanguageVisa && (
+              <span className="rounded-full bg-[#E7F0EC] px-2 py-0.5 text-[10px] font-medium text-[#4E7C6E]">
+                어학연수 비자
+              </span>
+            )}
+          </div>
+
+          <ExpiryMeter label="비자 만료일" expireDate={user.visaExpire} />
+        </div>
+
+        {/* --- Weekly work hours (chart) --- */}
+        <WeeklyWorkHoursCard
+          data={user.weeklyWorkHours}
+          isLoading={isLoadingProfile}
+        />
+
+        {/* --- TOPIK & GPA info --- */}
+        <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Icon.chart className="h-4 w-4 text-[#6E9C8F]" />
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+              학업 정보
+            </h4>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
+            <span className="font-serif text-sm text-[#1F2A44]">
+              {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
+            </span>
+          </div>
+
+          {user.topikExpire && (
+            <ExpiryMeter
+              label="자격 만료일"
+              expireDate={user.topikExpire}
+              windowDays={730}
+            />
+          )}
+
+          <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
+            <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
+            <span className="font-serif text-2xl text-[#1F2A44]">
+              {user.gpa?.toFixed(2) ?? "—"}
+            </span>
+          </div>
+        </div>
+
+        <a
+          href="/profile-setting"
+          className="block w-full rounded-2xl border border-dashed border-[#C9BE9E] px-4 py-3 text-center text-xs font-medium text-[#9A927C] hover:bg-white/60"
+        >
+          프로필 편집
+        </a>
+      </>
+    );
+  }
+
   return (
     <AppShell
       active="home"
@@ -384,81 +470,16 @@ export default function HomePage() {
             </button>
           </div>
         </div>
+
+        {/* ============ MOBILE/TABLET (< xl): 학생 정보 dưới lịch ============ */}
+        {/* Cùng nội dung với <aside> bên dưới, chỉ khác chỗ hiển thị.
+            Ẩn lại khi >= xl vì lúc đó đã có ở sidebar phải rồi (tránh lặp). */}
+        <div className="mt-5 space-y-4 xl:hidden">{renderProfileInfo()}</div>
       </main>
 
-      {/* ============ RIGHT: 학생 정보 (카드형) ============ */}
+      {/* ============ RIGHT (>= xl): 학생 정보 (카드형) ============ */}
       <aside className="hidden w-80 shrink-0 xl:block">
-        <div className="sticky top-24 space-y-4">
-          {/* --- Visa info --- */}
-          <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Icon.visa className="h-4 w-4 text-[#6E9C8F]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
-                비자 정보
-              </h4>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="font-serif text-base text-[#1F2A44]">
-                {isLoadingProfile
-                  ? "불러오는 중..."
-                  : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
-              </span>
-              {isLanguageVisa && (
-                <span className="rounded-full bg-[#E7F0EC] px-2 py-0.5 text-[10px] font-medium text-[#4E7C6E]">
-                  어학연수 비자
-                </span>
-              )}
-            </div>
-
-            <ExpiryMeter label="비자 만료일" expireDate={user.visaExpire} />
-          </div>
-
-          {/* --- Weekly work hours (chart) --- */}
-          <WeeklyWorkHoursCard
-            data={user.weeklyWorkHours}
-            isLoading={isLoadingProfile}
-          />
-
-          {/* --- TOPIK & GPA info --- */}
-          <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Icon.chart className="h-4 w-4 text-[#6E9C8F]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
-                학업 정보
-              </h4>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
-              <span className="font-serif text-sm text-[#1F2A44]">
-                {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
-              </span>
-            </div>
-
-            {user.topikExpire && (
-              <ExpiryMeter
-                label="자격 만료일"
-                expireDate={user.topikExpire}
-                windowDays={730}
-              />
-            )}
-
-            <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
-              <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
-              <span className="font-serif text-2xl text-[#1F2A44]">
-                {user.gpa?.toFixed(2) ?? "—"}
-              </span>
-            </div>
-          </div>
-
-          <a
-            href="/profile-setting"
-            className="block w-full rounded-2xl border border-dashed border-[#C9BE9E] px-4 py-3 text-center text-xs font-medium text-[#9A927C] hover:bg-white/60"
-          >
-            프로필 편집
-          </a>
-        </div>
+        <div className="sticky top-24 space-y-4">{renderProfileInfo()}</div>
       </aside>
     </AppShell>
   );
