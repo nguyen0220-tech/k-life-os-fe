@@ -22,11 +22,18 @@ export const MENU_ITEMS = [
  * `sidebarTop` = (tuỳ chọn) node hiển thị phía TRÊN menu ở sidebar trái
  *                (vd: thẻ 학생증). Sidebar cuộn sticky theo cả khối này + menu.
  * Truyền children là phần nội dung chính (center + right column tuỳ page tự dựng).
+ *
+ * RESPONSIVE:
+ *   - >= lg (1024px): sidebar hiển thị cố định như cũ (sticky bên trái).
+ *   - < lg: sidebar ẩn mặc định, thay bằng nút hamburger (☰) trên navbar.
+ *     Bấm vào sẽ mở sidebar dạng drawer trượt từ trái, có lớp phủ nền (backdrop).
+ *     Bấm chọn 1 mục menu hoặc bấm ra ngoài backdrop sẽ tự đóng drawer.
  */
 export default function AppShell({ active, sidebarTop, children }) {
   const [profile, setProfile] = useState(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +46,17 @@ export default function AppShell({ active, sidebarTop, children }) {
     };
   }, []);
 
+  // Khoá cuộn nền khi drawer đang mở (trải nghiệm mobile chuẩn hơn)
+  useEffect(() => {
+    if (isMenuOpen) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }
+  }, [isMenuOpen]);
+
   const user = profile ?? {};
   const nameParts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
   const initials =
@@ -48,11 +66,79 @@ export default function AppShell({ active, sidebarTop, children }) {
         ).toUpperCase()
       : "?";
 
+  // Nội dung menu dùng chung cho cả sidebar tĩnh (desktop) và drawer (mobile)
+  function renderMenu() {
+    return (
+      <ul className="space-y-1">
+        {MENU_ITEMS.map((item) => {
+          const ItemIcon = item.icon;
+          const isActive = item.key === active;
+          const content = (
+            <>
+              <ItemIcon
+                className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-[#EFE8D5]" : "text-[#6E9C8F]"}`}
+              />
+              <span className="flex-1 font-medium">{item.label}</span>
+              {item.note && !isActive && (
+                <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[10px] font-mono text-[#9A927C] group-hover:bg-white">
+                  {item.note}
+                </span>
+              )}
+            </>
+          );
+          const className = `group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition
+            ${isActive ? "bg-[#1F2A44] text-[#F7F3EA] shadow-sm" : "text-[#3C4557] hover:bg-[#EFE8D5]"}`;
+
+          return (
+            <li key={item.key}>
+              {item.href ? (
+                <a
+                  href={item.href}
+                  className={className}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {content}
+                </a>
+              ) : (
+                <button
+                  className={className}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {content}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F7F3EA] text-[#212A3B] font-sans">
       {/* ---------------- NAVBAR ---------------- */}
       <header className="sticky top-0 z-20 border-b border-[#E3DAC4] bg-[#F7F3EA]/90 backdrop-blur">
         <div className="flex h-16 items-center gap-4 px-5">
+          {/* Hamburger: chỉ hiện dưới lg, vì >= lg đã có sidebar cố định */}
+          <button
+            onClick={() => setIsMenuOpen(true)}
+            aria-label="메뉴 열기"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white lg:hidden"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="h-5 w-5"
+            >
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          </button>
+
           <a href="/" className="flex items-center gap-2.5">
             <div className="grid h-9 w-9 place-items-center rounded-md bg-[#1F2A44] text-[#F7F3EA]">
               <span className="font-serif text-sm tracking-wide">한</span>
@@ -88,7 +174,7 @@ export default function AppShell({ active, sidebarTop, children }) {
                   {initials}
                 </div>
               )}
-              <span className="text-sm font-medium">
+              <span className="hidden text-sm font-medium sm:inline">
                 {isLoadingProfile ? "불러오는 중..." : (user.fullName ?? "—")}
               </span>
             </div>
@@ -96,9 +182,56 @@ export default function AppShell({ active, sidebarTop, children }) {
         </div>
       </header>
 
+      {/* ---------------- MOBILE DRAWER (< lg) ---------------- */}
+      {/* Backdrop: bấm ra ngoài để đóng menu */}
+      <div
+        onClick={() => setIsMenuOpen(false)}
+        aria-hidden="true"
+        className={`fixed inset-0 z-30 bg-[#1F2A44]/40 backdrop-blur-sm transition-opacity lg:hidden
+          ${isMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="메뉴"
+        className={`fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] transform bg-[#F7F3EA] shadow-xl transition-transform duration-300 ease-out lg:hidden
+          ${isMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-[#E3DAC4] px-4">
+          <span className="font-serif text-lg tracking-tight text-[#1F2A44]">
+            StudyPass
+          </span>
+          <button
+            onClick={() => setIsMenuOpen(false)}
+            aria-label="메뉴 닫기"
+            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] text-[#1F2A44] hover:bg-[#EFE8D5]"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              className="h-4.5 w-4.5"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className="h-[calc(100%-4rem)] space-y-4 overflow-y-auto p-4">
+          {sidebarTop}
+          <nav className="rounded-2xl border border-[#E3DAC4] bg-white/70 p-3">
+            <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
+              메뉴
+            </p>
+            {renderMenu()}
+          </nav>
+        </div>
+      </div>
+
       {/* ---------------- BODY ---------------- */}
       <div className="mx-auto flex max-w-[1400px] gap-5 px-5 py-6">
-        {/* ============ LEFT: SIDEBAR (sidebarTop + 메뉴) ============ */}
+        {/* ============ LEFT: SIDEBAR TĨNH (chỉ >= lg) ============ */}
         <aside className="hidden w-60 shrink-0 lg:block">
           {/* sticky đặt ở wrapper để thẻ phía trên và menu cuộn cùng nhau */}
           <div className="sticky top-24 space-y-4">
@@ -108,39 +241,7 @@ export default function AppShell({ active, sidebarTop, children }) {
               <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
                 메뉴
               </p>
-              <ul className="space-y-1">
-                {MENU_ITEMS.map((item) => {
-                  const ItemIcon = item.icon;
-                  const isActive = item.key === active;
-                  const content = (
-                    <>
-                      <ItemIcon
-                        className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-[#EFE8D5]" : "text-[#6E9C8F]"}`}
-                      />
-                      <span className="flex-1 font-medium">{item.label}</span>
-                      {item.note && !isActive && (
-                        <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[10px] font-mono text-[#9A927C] group-hover:bg-white">
-                          {item.note}
-                        </span>
-                      )}
-                    </>
-                  );
-                  const className = `group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition
-                    ${isActive ? "bg-[#1F2A44] text-[#F7F3EA] shadow-sm" : "text-[#3C4557] hover:bg-[#EFE8D5]"}`;
-
-                  return (
-                    <li key={item.key}>
-                      {item.href ? (
-                        <a href={item.href} className={className}>
-                          {content}
-                        </a>
-                      ) : (
-                        <button className={className}>{content}</button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              {renderMenu()}
             </nav>
           </div>
         </aside>
