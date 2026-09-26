@@ -228,6 +228,9 @@ export default function ProfileSettingPage() {
   const [studySaving, setStudySaving] = useState(false);
   const [studyError, setStudyError] = useState(null);
 
+  // TOPIK 등급이 "없음(UNKNOW)"인 경우 만료일 입력이 의미가 없으므로 잠근다.
+  const isTopikUnknown = studyForm.topikLevel === "UNKNOW";
+
   function loadProfile() {
     setIsLoading(true);
     setLoadError(null);
@@ -348,13 +351,23 @@ export default function ProfileSettingPage() {
     setStudyError(null);
     setEditingStudy(true);
   }
+
+  function handleStudyTopikLevelChange(value) {
+    setStudyForm((f) => ({
+      ...f,
+      topikLevel: value,
+      // TOPIK 없음으로 바꾸면 이미 입력해둔 만료일도 함께 초기화
+      topikExpire: value === "UNKNOW" ? "" : f.topikExpire,
+    }));
+  }
+
   async function saveStudy() {
     setStudySaving(true);
     setStudyError(null);
     try {
       await updateStudy({
         topikLevel: studyForm.topikLevel || null,
-        topikExpire: studyForm.topikExpire || null,
+        topikExpire: isTopikUnknown ? null : studyForm.topikExpire || null,
         gpa: studyForm.gpa === "" ? null : Number(studyForm.gpa),
         academicYear: studyForm.academicYear || null,
         certifiedUniversity: studyForm.certifiedUniversity,
@@ -610,9 +623,7 @@ export default function ProfileSettingPage() {
             <div className="space-y-3">
               <select
                 value={studyForm.topikLevel}
-                onChange={(e) =>
-                  setStudyForm((f) => ({ ...f, topikLevel: e.target.value }))
-                }
+                onChange={(e) => handleStudyTopikLevelChange(e.target.value)}
                 className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
               >
                 <option value="">TOPIK 등급 선택</option>
@@ -628,8 +639,18 @@ export default function ProfileSettingPage() {
                 onChange={(e) =>
                   setStudyForm((f) => ({ ...f, topikExpire: e.target.value }))
                 }
-                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                disabled={isTopikUnknown}
+                className={`w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B] ${
+                  isTopikUnknown
+                    ? "cursor-not-allowed bg-[#EDE7D6] text-[#9A927C]"
+                    : ""
+                }`}
               />
+              {isTopikUnknown && (
+                <p className="text-xs text-[#9A927C]">
+                  TOPIK 등급이 없음인 경우 만료일을 입력할 수 없습니다
+                </p>
+              )}
               <input
                 type="number"
                 step="0.01"

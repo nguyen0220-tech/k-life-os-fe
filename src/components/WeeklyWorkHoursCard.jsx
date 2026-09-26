@@ -169,7 +169,7 @@ export default function WeeklyWorkHoursCard({ data, isLoading }) {
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: COLOR_TRACK }}
                 />
-                주간 허용 시간
+                주간 허용 시간 (주말 제외)
               </dt>
               <dd className="font-serif text-[#1F2A44]">
                 {formatDuration(allowed)}

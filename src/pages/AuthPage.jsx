@@ -118,8 +118,11 @@ function AuthPage() {
 
   const today = new Date().toISOString().split("T")[0];
   const isTopikUnknown = formData.topikLevel === "UNKNOW";
-  const isGpaRestricted =
-    formData.visa === "D_4_1" || formData.visa === "D_4_2";
+  // 비자 자체가 학업(GPA/학년) 정보와 무관한 경우 (어학연수 비자, 기타)
+  const isVisaAcademicRestricted =
+    formData.visa === "D_4_1" || formData.visa === "OTHER";
+  // GPA는 위 비자 조건에 더해, TOPIK 등급을 "기타/모름"으로 선택한 경우에도 입력받지 않는다.
+  const isGpaRestricted = isVisaAcademicRestricted || isTopikUnknown;
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -128,8 +131,9 @@ function AuthPage() {
       const next = { ...prev, [name]: type === "checkbox" ? checked : value };
       if (name === "topikLevel" && value === "UNKNOW") {
         next.topikExpire = "";
+        next.gpa = "";
       }
-      if (name === "visa" && (value === "D_4_1" || value === "D_4_2")) {
+      if (name === "visa" && (value === "D_4_1" || value === "OTHER")) {
         next.gpa = "";
         next.academicYear = "";
       }
@@ -259,7 +263,7 @@ function AuthPage() {
             isGpaRestricted || formData.gpa === ""
               ? null
               : parseFloat(formData.gpa),
-          academicYear: isGpaRestricted ? null : formData.academicYear,
+          academicYear: isVisaAcademicRestricted ? null : formData.academicYear,
           certifiedUniversity: formData.certifiedUniversity,
         });
         // 서버가 반환한 message 그대로 표시 (success:true인 경우만 여기 도달)
@@ -894,7 +898,9 @@ function AuthPage() {
                 </div>
                 {isGpaRestricted && (
                   <p className="text-xs text-[#e8c682] px-1">
-                    해당 비자는 GPA 입력이 필요하지 않습니다
+                    {isVisaAcademicRestricted
+                      ? "해당 비자는 GPA 입력이 필요하지 않습니다"
+                      : "TOPIK 등급이 기타/모름인 경우 GPA 입력이 필요하지 않습니다"}
                   </p>
                 )}
               </div>
@@ -905,14 +911,14 @@ function AuthPage() {
                   name="academicYear"
                   value={formData.academicYear}
                   onChange={handleChange}
-                  disabled={isGpaRestricted}
+                  disabled={isVisaAcademicRestricted}
                   className={`${inputClass} pl-10 appearance-none ${
-                    isGpaRestricted ? disabledInputClass : ""
+                    isVisaAcademicRestricted ? disabledInputClass : ""
                   }`}
-                  required={!isGpaRestricted}
+                  required={!isVisaAcademicRestricted}
                 >
                   <option value="" disabled className="bg-[#1c1f24]">
-                    {isGpaRestricted
+                    {isVisaAcademicRestricted
                       ? "해당 비자는 학년 선택이 필요하지 않습니다"
                       : "학년"}
                   </option>

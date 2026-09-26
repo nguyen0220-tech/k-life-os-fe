@@ -64,6 +64,12 @@ const TOPIK_LABELS = {
   LEVEL_6: "TOPIK II · 6급",
 };
 
+// BE trả UNKNOW (hoặc null/undefined) khi user chưa có kết quả TOPIK
+const NO_TOPIK_VALUES = new Set(["UNKNOW", null, undefined]);
+function isNoTopik(level) {
+  return NO_TOPIK_VALUES.has(level);
+}
+
 // ---------- Helpers ----------
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const MONTH_NAMES = [
@@ -222,6 +228,7 @@ export default function HomePage() {
 
   const isLanguageVisa = LANGUAGE_VISAS.has(user.visa);
   const selectedHolidayName = holidayMap.get(selectedKey);
+  const hasTopik = !isNoTopik(user.topikLevel);
 
   // ---------------------------------------------------------------------
   // Khối thông tin 비자/근무시간/학업정보 — dùng chung cho cả bản desktop
@@ -272,12 +279,22 @@ export default function HomePage() {
 
           <div className="flex items-center justify-between">
             <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
-            <span className="font-serif text-sm text-[#1F2A44]">
-              {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
+            <span
+              className={
+                hasTopik
+                  ? "font-serif text-sm text-[#1F2A44]"
+                  : "font-serif text-sm text-[#9A927C]"
+              }
+            >
+              {isLoadingProfile
+                ? "불러오는 중..."
+                : hasTopik
+                  ? (TOPIK_LABELS[user.topikLevel] ?? user.topikLevel)
+                  : "없음"}
             </span>
           </div>
 
-          {user.topikExpire && (
+          {hasTopik && user.topikExpire && (
             <ExpiryMeter
               label="자격 만료일"
               expireDate={user.topikExpire}
