@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  fetchProfile,
+  fetchProfileSettings,
   uploadAvatar,
   updateInfo,
   updateVisa,
@@ -22,6 +22,11 @@ import {
  * Mỗi khối có nút "수정" riêng, bấm vào sẽ chuyển sang form chỉnh sửa
  * chỉ cho khối đó, lưu xong tự refetch lại profile (trừ avatar, cập nhật
  * ngay từ response vì API trả thẳng URL mới).
+ *
+ * Dùng fetchProfileSettings() (PROFILE_SETTING_QUERY) thay vì query chung
+ * với HomePage — trang này không hiển thị weeklyWorkHours nên không cần
+ * tải field đó, nhưng cần thêm academicYear/certifiedUniversity/firstName/
+ * lastName mà HomePage không dùng tới.
  *
  * Theo đúng yêu cầu bảo mật: KHÔNG hiển thị password, email, phone, role,
  * isBlocked, enabled, createdAt tại đây.
@@ -64,17 +69,15 @@ function daysUntil(dateStr) {
   return Math.round((target - today) / 86400000);
 }
 
-// Hồ sơ có thể trả về fullName gộp sẵn hoặc firstName/lastName riêng.
-// Hàm này chuẩn hoá để form chỉnh sửa luôn có 2 field tách rời.
+// Schema đảm bảo firstName/lastName luôn có sẵn (required), nên chỉ cần
+// chuẩn hoá về chuỗi rỗng khi profile chưa load xong, không cần suy đoán nữa.
 function splitName(user) {
-  if (user.firstName != null || user.lastName != null) {
-    return { firstName: user.firstName ?? "", lastName: user.lastName ?? "" };
-  }
-  const parts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
-  return {
-    firstName: parts.slice(1).join(" "),
-    lastName: parts[0] ?? "",
-  };
+  return { firstName: user.firstName ?? "", lastName: user.lastName ?? "" };
+}
+
+// Ghép tên hiển thị theo kiểu Hàn: 성(lastName) + 이름(firstName), không cách.
+function getFullName(user) {
+  return `${user.lastName ?? ""}${user.firstName ?? ""}`;
 }
 
 // ---------- Icons (inline SVG, không phụ thuộc thư viện ngoài) ----------
@@ -229,7 +232,7 @@ export default function ProfileSettingPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    return fetchProfile()
+    return fetchProfileSettings()
       .then((data) => {
         setProfile(data);
         return data;
@@ -242,7 +245,7 @@ export default function ProfileSettingPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchProfile()
+    fetchProfileSettings()
       .then((data) => {
         if (!cancelled) setProfile(data);
       })
@@ -259,14 +262,10 @@ export default function ProfileSettingPage() {
   }, []);
 
   const user = profile ?? {};
-
-  const nameParts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
-  const initials =
-    nameParts.length > 0
-      ? (
-          nameParts[0][0] + (nameParts[nameParts.length - 1]?.[0] ?? "")
-        ).toUpperCase()
-      : "?";
+  const fullName = getFullName(user);
+  const initials = fullName
+    ? ((user.lastName?.[0] ?? "") + (user.firstName?.[0] ?? "")).toUpperCase()
+    : "?";
 
   const visaDday = daysUntil(user.visaExpire);
   const topikDday = daysUntil(user.topikExpire);
@@ -411,7 +410,7 @@ export default function ProfileSettingPage() {
               {user.avatarUrl && !avatarFailed ? (
                 <img
                   src={user.avatarUrl}
-                  alt={user.fullName ?? "avatar"}
+                  alt={fullName || "avatar"}
                   className="h-16 w-16 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
                   onError={() => setAvatarFailed(true)}
                 />
@@ -444,7 +443,7 @@ export default function ProfileSettingPage() {
                   ? "불러오는 중..."
                   : loadError
                     ? "불러오지 못함"
-                    : (user.fullName ?? "데이터 없음")}
+                    : fullName || "데이터 없음"}
               </p>
               {avatarError && (
                 <p className="mt-1 text-xs text-[#F0A98F]">{avatarError}</p>
@@ -501,7 +500,7 @@ export default function ProfileSettingPage() {
             </div>
           ) : (
             <p className="font-serif text-base text-[#1F2A44]">
-              {user.fullName ?? "데이터 없음"}
+              {fullName || "데이터 없음"}
             </p>
           )}
         </div>

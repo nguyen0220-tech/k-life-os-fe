@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchProfile } from "../api/profileApi";
+import { fetchHomeProfile } from "../api/profileApi";
 import { fetchHolidays } from "../api/holidayApi";
 import { Icon } from "../components/icons";
 import WeeklyWorkHoursCard from "../components/WeeklyWorkHoursCard";
@@ -21,9 +21,10 @@ import AppShell from "../components/AppShell";
  *   - Body:    "Pretendard", sans-serif
  *   - Mono:    "JetBrains Mono", monospace
  *
- * HomePage tự gọi profileApi.fetchProfile() (GraphQL) khi mount để lấy:
- *   fullName, visa, visaExpire, topikLevel, topikExpire, gpa, avatarUrl,
+ * HomePage tự gọi profileApi.fetchHomeProfile() (GraphQL) khi mount để lấy:
+ *   firstName, lastName, visa, visaExpire, topikLevel, topikExpire, gpa, avatarUrl,
  *   weeklyWorkHours { allowedWorkMinutes, totalWorkMinutes, timeStatus }
+ * (Schema không có field fullName sẵn -> tự ghép lastName+firstName ở dưới.)
  * (Navbar trong AppShell cũng tự fetch profile riêng cho tên/avatar hiển thị ở đó.)
  *
  * HomePage cũng gọi HOLIDAYS_QUERY (GraphQL) theo tháng đang xem để:
@@ -126,7 +127,7 @@ export default function HomePage() {
     setIsLoadingProfile(true);
     setProfileError(null);
 
-    fetchProfile()
+    fetchHomeProfile()
       .then((data) => {
         if (!cancelled) setProfile(data);
       })
@@ -144,6 +145,8 @@ export default function HomePage() {
   }, []);
 
   const user = profile ?? {};
+  // Schema không có fullName, chỉ có firstName/lastName -> tự ghép (kiểu Hàn: 성+이름, không cách).
+  const fullName = `${user.lastName ?? ""}${user.firstName ?? ""}`;
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
@@ -305,7 +308,7 @@ export default function HomePage() {
       active="home"
       sidebarTop={
         <StudentCard
-          fullName={user.fullName}
+          fullName={fullName}
           avatarUrl={user.avatarUrl}
           isLanguageVisa={isLanguageVisa}
           isLoading={isLoadingProfile}

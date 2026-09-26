@@ -1,6 +1,9 @@
-// api/profileApi.js
 import { client } from "./apolloApi.js";
-import { PROFILE_QUERY } from "../graphql-queries/profileQuery";
+import {
+  HOME_PROFILE_QUERY,
+  PROFILE_SETTING_QUERY,
+  NAVBAR_PROFILE_QUERY,
+} from "../graphql-queries/profileQuery";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -21,9 +24,32 @@ async function handleResponse(res) {
   return body?.data;
 }
 
-export async function fetchProfile() {
+// ---- 3 query riêng theo từng nơi dùng, tránh tải field không cần thiết ----
+// Lưu ý: schema UserDashboard không có field fullName, chỉ có firstName/lastName
+// (đều required) — mỗi query đều trả 2 field này, component tự ghép lại để hiển thị.
+
+/** AppShell (navbar) — chỉ cần firstName/lastName + avatarUrl */
+export async function fetchNavbarProfile() {
   const { data } = await client.query({
-    query: PROFILE_QUERY,
+    query: NAVBAR_PROFILE_QUERY,
+    fetchPolicy: "network-only",
+  });
+  return data.profile;
+}
+
+/** HomePage — cần thêm weeklyWorkHours để vẽ chart giờ làm thêm */
+export async function fetchHomeProfile() {
+  const { data } = await client.query({
+    query: HOME_PROFILE_QUERY,
+    fetchPolicy: "network-only",
+  });
+  return data.profile;
+}
+
+/** ProfileSettingPage — cần academicYear/certifiedUniversity, KHÔNG cần weeklyWorkHours */
+export async function fetchProfileSettings() {
+  const { data } = await client.query({
+    query: PROFILE_SETTING_QUERY,
     fetchPolicy: "network-only",
   });
   return data.profile;

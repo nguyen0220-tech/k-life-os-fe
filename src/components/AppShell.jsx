@@ -1,7 +1,7 @@
 // components/AppShell.jsx
 import React, { useEffect, useState } from "react";
 import { Icon } from "./icons";
-import { fetchProfile } from "../api/profileApi";
+import { fetchNavbarProfile } from "../api/profileApi";
 
 // href có -> link điều hướng thật; không có href -> nút placeholder (기능 chưa làm)
 export const MENU_ITEMS = [
@@ -37,7 +37,7 @@ export default function AppShell({ active, sidebarTop, children }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetchProfile()
+    fetchNavbarProfile()
       .then((data) => !cancelled && setProfile(data))
       .catch(() => {})
       .finally(() => !cancelled && setIsLoadingProfile(false));
@@ -58,13 +58,11 @@ export default function AppShell({ active, sidebarTop, children }) {
   }, [isMenuOpen]);
 
   const user = profile ?? {};
-  const nameParts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
-  const initials =
-    nameParts.length > 0
-      ? (
-          nameParts[0][0] + (nameParts[nameParts.length - 1]?.[0] ?? "")
-        ).toUpperCase()
-      : "?";
+  // Schema không có fullName, chỉ có firstName/lastName -> tự ghép (kiểu Hàn: 성+이름, không cách).
+  const fullName = `${user.lastName ?? ""}${user.firstName ?? ""}`;
+  const initials = fullName
+    ? ((user.lastName?.[0] ?? "") + (user.firstName?.[0] ?? "")).toUpperCase()
+    : "?";
 
   // Nội dung menu dùng chung cho cả sidebar tĩnh (desktop) và drawer (mobile)
   function renderMenu() {
@@ -165,7 +163,7 @@ export default function AppShell({ active, sidebarTop, children }) {
               {user.avatarUrl && !avatarFailed ? (
                 <img
                   src={user.avatarUrl}
-                  alt={user.fullName ?? "avatar"}
+                  alt={fullName || "avatar"}
                   className="h-7 w-7 rounded-full object-cover"
                   onError={() => setAvatarFailed(true)}
                 />
@@ -175,7 +173,7 @@ export default function AppShell({ active, sidebarTop, children }) {
                 </div>
               )}
               <span className="hidden text-sm font-medium sm:inline">
-                {isLoadingProfile ? "불러오는 중..." : (user.fullName ?? "—")}
+                {isLoadingProfile ? "불러오는 중..." : fullName || "—"}
               </span>
             </div>
           </div>
