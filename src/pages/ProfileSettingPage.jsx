@@ -5,6 +5,7 @@ import {
   updateInfo,
   updateVisa,
   updateStudy,
+  changePassword,
 } from "../api/profileApi";
 
 /**
@@ -30,6 +31,10 @@ import {
  *
  * Theo đúng yêu cầu bảo mật: KHÔNG hiển thị password, email, phone, role,
  * isBlocked, enabled, createdAt tại đây.
+ *
+ * CẬP NHẬT MỚI: thêm nút "비밀번호 변경" ngay trên khối "기본 정보",
+ * bấm vào mở modal đổi mật khẩu (oldPassword/newPassword/confirmPassword)
+ * -> POST /profile/password.
  * -----------------------------------------------------------------------
  */
 
@@ -79,6 +84,12 @@ function splitName(user) {
 function getFullName(user) {
   return `${user.lastName ?? ""}${user.firstName ?? ""}`;
 }
+
+const EMPTY_PASSWORD_FORM = {
+  oldPassword: "",
+  newPassword: "",
+  confirmPassword: "",
+};
 
 // ---------- Icons (inline SVG, không phụ thuộc thư viện ngoài) ----------
 const Icon = {
@@ -156,6 +167,29 @@ const Icon = {
       <circle cx="12" cy="13" r="3.2" />
     </svg>
   ),
+  lock: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <rect x="4.5" y="10.5" width="15" height="9.5" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" strokeLinecap="round" />
+    </svg>
+  ),
+  close: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+    </svg>
+  ),
 };
 
 // Nút "수정 / 저장 / 취소" dùng chung cho 3 khối info/visa/study
@@ -189,6 +223,127 @@ function EditControls({ editing, saving, onEdit, onSave, onCancel }) {
       >
         {saving ? "저장 중..." : "저장"}
       </button>
+    </div>
+  );
+}
+
+// Modal đổi mật khẩu — độc lập, không liên quan tới profile query nên không
+// refetch profile sau khi thành công, chỉ đóng modal + hiện thông báo ngắn.
+function PasswordChangeModal({
+  form,
+  onChange,
+  saving,
+  error,
+  onSubmit,
+  onClose,
+}) {
+  const mismatch =
+    form.newPassword.length > 0 &&
+    form.confirmPassword.length > 0 &&
+    form.newPassword !== form.confirmPassword;
+
+  return (
+    <div
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 px-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[380px] rounded-2xl border border-[#E3DAC4] bg-[#F7F3EA] p-5 shadow-lg"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Icon.lock className="h-4 w-4 text-[#6E9C8F]" />
+            <h3 className="font-serif text-base text-[#1F2A44]">
+              비밀번호 변경
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid h-7 w-7 place-items-center rounded-full text-[#8B8471] hover:bg-white/70"
+          >
+            <Icon.close className="h-4 w-4" />
+          </button>
+        </div>
+
+        {error && (
+          <p className="mb-3 rounded-xl bg-[#FBEEE8] px-3 py-2 text-xs text-[#C1502E]">
+            {error}
+          </p>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit();
+          }}
+          className="space-y-3"
+        >
+          <label className="block text-xs text-[#8B8471]">
+            현재 비밀번호
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={form.oldPassword}
+              onChange={(e) => onChange({ oldPassword: e.target.value })}
+              required
+              className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#212A3B]"
+            />
+          </label>
+
+          <label className="block text-xs text-[#8B8471]">
+            새 비밀번호
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={form.newPassword}
+              onChange={(e) => onChange({ newPassword: e.target.value })}
+              required
+              className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#212A3B]"
+            />
+          </label>
+          <p className="text-xs text-[#9A927C]">
+            비밀번호는 8자 이상이며 숫자와 특수문자(!, @, #, $, %)를 포함해야
+            합니다.
+          </p>
+          <label className="block text-xs text-[#8B8471]">
+            새 비밀번호 확인
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={(e) => onChange({ confirmPassword: e.target.value })}
+              required
+              className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#212A3B]"
+            />
+          </label>
+
+          {mismatch && (
+            <p className="text-xs text-[#C1502E]">
+              새 비밀번호가 일치하지 않습니다
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-full border border-[#E3DAC4] px-4 py-1.5 text-xs font-medium text-[#8B8471] hover:bg-white/70 disabled:opacity-50"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              disabled={saving || mismatch}
+              className="rounded-full bg-[#1F2A44] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#2C3B5C] disabled:opacity-50"
+            >
+              {saving ? "변경 중..." : "변경하기"}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
@@ -227,6 +382,13 @@ export default function ProfileSettingPage() {
   });
   const [studySaving, setStudySaving] = useState(false);
   const [studyError, setStudyError] = useState(null);
+
+  // --- Đổi mật khẩu ---
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(null);
 
   // TOPIK 등급이 "없음(UNKNOW)"인 경우 만료일 입력이 의미가 없으므로 잠근다.
   const isTopikUnknown = studyForm.topikLevel === "UNKNOW";
@@ -381,6 +543,44 @@ export default function ProfileSettingPage() {
     }
   }
 
+  // ---------------- Đổi mật khẩu ----------------
+  function openPasswordModal() {
+    setPasswordForm(EMPTY_PASSWORD_FORM);
+    setPasswordError(null);
+    setShowPasswordModal(true);
+  }
+
+  function closePasswordModal() {
+    if (passwordSaving) return; // tránh đóng modal giữa lúc đang gọi API
+    setShowPasswordModal(false);
+  }
+
+  function updatePasswordForm(patch) {
+    setPasswordForm((f) => ({ ...f, ...patch }));
+  }
+
+  async function submitPasswordChange() {
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError("새 비밀번호가 일치하지 않습니다");
+      return;
+    }
+
+    setPasswordSaving(true);
+    setPasswordError(null);
+    try {
+      const message = await changePassword(passwordForm);
+      setShowPasswordModal(false);
+      setPasswordForm(EMPTY_PASSWORD_FORM);
+      setPasswordSuccess(message || "비밀번호가 변경되었습니다");
+      // Thông báo thành công tự ẩn sau vài giây
+      setTimeout(() => setPasswordSuccess(null), 4000);
+    } catch (err) {
+      setPasswordError(err.message ?? "비밀번호 변경 실패");
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#F7F3EA] text-[#212A3B] font-sans">
       {/* ---------------- NAVBAR ---------------- */}
@@ -403,6 +603,12 @@ export default function ProfileSettingPage() {
         {loadError && (
           <div className="mb-5 rounded-2xl border border-[#E7B8A6] bg-[#FBEEE8] px-5 py-3 text-sm text-[#C1502E]">
             {loadError}
+          </div>
+        )}
+
+        {passwordSuccess && (
+          <div className="mb-5 rounded-2xl border border-[#BFDBCF] bg-[#EAF5EF] px-5 py-3 text-sm text-[#3E7A5D]">
+            {passwordSuccess}
           </div>
         )}
 
@@ -467,8 +673,19 @@ export default function ProfileSettingPage() {
           <div className="h-1.5 w-full bg-[#6E9C8F]" />
         </div>
 
+        {/* --- Nút đổi mật khẩu — ngay trên khối 기본 정보 --- */}
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={openPasswordModal}
+            className="flex items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white/80 px-4 py-2 text-xs font-medium text-[#1F2A44] hover:bg-white"
+          >
+            <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
+          </button>
+        </div>
+
         {/* --- Info (이름) --- */}
-        <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+        <div className="mt-2 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
           <div className="mb-3 flex items-center justify-between">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
               기본 정보
@@ -755,6 +972,17 @@ export default function ProfileSettingPage() {
           )}
         </div>
       </div>
+
+      {showPasswordModal && (
+        <PasswordChangeModal
+          form={passwordForm}
+          onChange={updatePasswordForm}
+          saving={passwordSaving}
+          error={passwordError}
+          onSubmit={submitPasswordChange}
+          onClose={closePasswordModal}
+        />
+      )}
     </div>
   );
 }

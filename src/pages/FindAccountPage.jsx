@@ -202,14 +202,20 @@ function FindAccountPage() {
                 className="flex flex-col gap-4"
                 onSubmit={handleResetSubmit}
               >
-                <input
-                  type="password"
-                  placeholder="새 비밀번호"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
+                <div>
+                  <input
+                    type="password"
+                    placeholder="새 비밀번호"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                  <p className="mt-1.5 text-xs text-gray-400">
+                    비밀번호는 8자 이상이며 숫자와 특수문자(!, @, #, $, %)를
+                    포함해야 합니다.
+                  </p>
+                </div>
                 <input
                   type="password"
                   placeholder="새 비밀번호 확인"

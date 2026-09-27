@@ -744,6 +744,11 @@ function AuthPage() {
                 </div>
               </div>
 
+              <p className="text-xs text-[#8f949c] px-1 leading-relaxed -mt-2">
+                비밀번호는 8자 이상이며 숫자와 특수문자(!, @, #, $, %)를
+                포함해야 합니다.
+              </p>
+
               <div className="flex flex-col gap-1">
                 <div className="flex gap-2">
                   <div className="relative flex-1">

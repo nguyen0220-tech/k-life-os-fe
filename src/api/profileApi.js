@@ -111,3 +111,25 @@ export async function updateStudy({
 
   return handleResponse(res);
 }
+
+/**
+ * Đổi mật khẩu.
+ * BE: POST /profile/password
+ *   - @AuthenticationPrincipal Long userId  -> lấy từ JWT (server tự giải mã, FE không cần gửi)
+ *   - @RequestHeader("Authorization") String authHeader -> đã có sẵn qua authHeaders()
+ *   - @RequestBody ChangePasswordRequest { oldPassword, newPassword, confirmPassword }
+ * Response: ApiResponse<String> -> trả về message (vd: "비밀번호가 변경되었습니다")
+ */
+export async function changePassword({
+  oldPassword,
+  newPassword,
+  confirmPassword,
+}) {
+  const res = await fetch(`${API_BASE_URL}/profile/password`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ oldPassword, newPassword, confirmPassword }),
+  });
+
+  return handleResponse(res); // -> string message
+}
