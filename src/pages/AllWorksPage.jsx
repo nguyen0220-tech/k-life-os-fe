@@ -16,7 +16,7 @@ import { fetchHolidays } from "../api/holidayApi";
  * - 공휴일: 날짜 빨간색 표시 + 달력 하단 목록 + 선택한 날짜 배지
  * - 날짜 클릭 시 WorkStartPage와 동일한 형식으로 근무 상세 표시
  *   (출퇴근 시각 · 근무/휴게/연장/야간 시간 · 메모 · 급여)
- * - 앞/뒤 달의 날짜는 흐리게 표시(데이터는 앞/뒤 달 조회로 가져옴)
+ * - 앞/뒤 달의 날짜는 흐리게 표시만 하고 근무 기록은 보여주지 않음
  * -----------------------------------------------------------------------
  */
 
@@ -98,8 +98,8 @@ export default function AllWorksPage() {
   const [hiddenIds, setHiddenIds] = useState(() => new Set());
   const [selectedDay, setSelectedDay] = useState(null);
 
-  // 앞/뒤 달 날짜도 흐리게 보여주기 위해 3개월치를 함께 조회
-  const [lists, setLists] = useState({ prev: [], current: [], next: [] });
+  // 이번 달 근무 기록만 조회 (앞/뒤 달 날짜는 흐리게 표시만 함)
+  const [currentList, setCurrentList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -110,13 +110,9 @@ export default function AllWorksPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    Promise.all([
-      fetchTotalWorks(shiftMonth(yearMonth, -1)),
-      fetchTotalWorks(yearMonth),
-      fetchTotalWorks(shiftMonth(yearMonth, 1)),
-    ])
-      .then(([prev, current, next]) => {
-        if (!cancelled) setLists({ prev, current, next });
+    fetchTotalWorks(yearMonth)
+      .then((data) => {
+        if (!cancelled) setCurrentList(data);
       })
       .catch((e) => {
         if (!cancelled) setError(e);
@@ -144,10 +140,6 @@ export default function AllWorksPage() {
       cancelled = true;
     };
   }, [yearMonth]);
-
-  const prevList = lists.prev;
-  const currentList = lists.current;
-  const nextList = lists.next;
 
   /** "YYYY-MM-DD" -> 공휴일 이름 */
   const holidayMap = useMemo(() => {
@@ -177,21 +169,19 @@ export default function AllWorksPage() {
   const byDay = useMemo(() => {
     const jobById = new Map(jobs.map((j) => [j.id, j]));
     const map = new Map();
-    [prevList, currentList, nextList].forEach((list) =>
-      (list ?? []).forEach((c) => {
-        if (!c || hiddenIds.has(c.id)) return;
-        const job = jobById.get(c.id);
-        if (!job) return;
-        (c.workRecords ?? []).forEach((rec) => {
-          if (!rec) return;
-          const arr = map.get(rec.workDay) ?? [];
-          arr.push({ job, rec });
-          map.set(rec.workDay, arr);
-        });
-      }),
-    );
+    (currentList ?? []).forEach((c) => {
+      if (!c || hiddenIds.has(c.id)) return;
+      const job = jobById.get(c.id);
+      if (!job) return;
+      (c.workRecords ?? []).forEach((rec) => {
+        if (!rec) return;
+        const arr = map.get(rec.workDay) ?? [];
+        arr.push({ job, rec });
+        map.set(rec.workDay, arr);
+      });
+    });
     return map;
-  }, [prevList, currentList, nextList, jobs, hiddenIds]);
+  }, [currentList, jobs, hiddenIds]);
 
   // 이번 달 요약 (앞/뒤 달 날짜는 제외)
   const summary = useMemo(() => {
