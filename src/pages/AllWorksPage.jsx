@@ -1,0 +1,581 @@
+// pages/AllWorksPage.jsx
+import React, { useEffect, useMemo, useState, useCallback } from "react";
+import { Link } from "react-router-dom";
+import AppShell from "../components/AppShell";
+import { Icon } from "../components/icons";
+import { fetchTotalWorks } from "../api/workingApi";
+import { fetchHolidays } from "../api/holidayApi";
+
+/**
+ * AllWorksPage.jsx — "전체보기"
+ * -----------------------------------------------------------------------
+ * 모든 근무지의 근무 기록을 월간 달력으로 보여준다.
+ * - 상단 칩으로 근무지를 켜고 끄면 해당 근무지의 근무일만 달력에 표시
+ * - 각 날짜: 근무지별 근무시간 바(시:분) + 하루 급여 합계
+ * - 우측 요약: 선택된 근무지들의 이번 달 총 근무시간 / 총 급여
+ * - 공휴일: 날짜 빨간색 표시 + 달력 하단 목록 + 선택한 날짜 배지
+ * - 날짜 클릭 시 WorkStartPage와 동일한 형식으로 근무 상세 표시
+ *   (출퇴근 시각 · 근무/휴게/연장/야간 시간 · 메모 · 급여)
+ * - 앞/뒤 달의 날짜는 흐리게 표시(데이터는 앞/뒤 달 조회로 가져옴)
+ * -----------------------------------------------------------------------
+ */
+
+const ACCENTS = [
+  { border: "#D8CFB6", chip: "#EFE8D5", chipText: "#8B8471", bar: "#9A927C" },
+  { border: "#BFE0D6", chip: "#E7F0EC", chipText: "#4E7C6E", bar: "#6E9C8F" },
+  { border: "#EFD6A8", chip: "#FBF1DE", chipText: "#9A6B22", bar: "#D89B4A" },
+  { border: "#E9C1B2", chip: "#FBEAE3", chipText: "#A24A2C", bar: "#C1502E" },
+];
+
+const KRW = new Intl.NumberFormat("ko-KR");
+// 달력 헤더 (월요일 시작)
+const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
+// Date.getDay() 기준 (일요일 = 0)
+const WEEK_DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+const pad = (n) => String(n).padStart(2, "0");
+
+function toYearMonth(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+}
+
+function shiftMonth(yearMonth, delta) {
+  const [y, m] = yearMonth.split("-").map(Number);
+  return toYearMonth(new Date(y, m - 1 + delta, 1));
+}
+
+function formatYearMonthLabel(yearMonth) {
+  const [y, m] = yearMonth.split("-");
+  return `${y}년 ${Number(m)}월`;
+}
+
+function dateKey(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** 분 → "4:00" (달력 바용, 짧은 표기) */
+function formatHM(minutes) {
+  const m = Number(minutes) || 0;
+  return `${Math.floor(m / 60)}:${pad(m % 60)}`;
+}
+
+/** 분 → "173시간 0분" (월 요약용) */
+function formatHoursText(minutes) {
+  const m = Number(minutes) || 0;
+  return `${Math.floor(m / 60)}시간 ${m % 60}분`;
+}
+
+/** 분 → "9시간 30분" / "9시간" / "30분" (상세용, 긴 표기) */
+function minutesToLabel(totalMinutes) {
+  const m = Number(totalMinutes) || 0;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  if (h > 0 && mm > 0) return `${h}시간 ${mm}분`;
+  if (h > 0) return `${h}시간`;
+  return `${mm}분`;
+}
+
+/** "HH:mm:ss" (LocalTime) -> "오전/오후 h:mm" */
+function formatTimeKorean(timeStr) {
+  if (!timeStr) return "";
+  const [hStr, mStr] = timeStr.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  const period = h < 12 ? "오전" : "오후";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${period} ${h12}:${pad(m)}`;
+}
+
+/** 퇴근 시간이 출근 시간보다 이르면(자정을 넘김) "익일" 여부 판단 */
+function crossesMidnight(startTime, endTime) {
+  if (!startTime || !endTime) return false;
+  return endTime < startTime;
+}
+
+export default function AllWorksPage() {
+  const [yearMonth, setYearMonth] = useState(() => toYearMonth(new Date()));
+  // 기본값: 모든 근무지 선택. 끈 근무지 id만 저장한다.
+  const [hiddenIds, setHiddenIds] = useState(() => new Set());
+  const [selectedDay, setSelectedDay] = useState(null);
+
+  // 앞/뒤 달 날짜도 흐리게 보여주기 위해 3개월치를 함께 조회
+  const [lists, setLists] = useState({ prev: [], current: [], next: [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // --- 공휴일 ---
+  const [holidays, setHolidays] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      fetchTotalWorks(shiftMonth(yearMonth, -1)),
+      fetchTotalWorks(yearMonth),
+      fetchTotalWorks(shiftMonth(yearMonth, 1)),
+    ])
+      .then(([prev, current, next]) => {
+        if (!cancelled) setLists({ prev, current, next });
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [yearMonth]);
+
+  // 보고 있는 달 + 앞/뒤 달의 공휴일 조회 (실패해도 달력은 정상 표시)
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      [-1, 0, 1].map((delta) =>
+        fetchHolidays(shiftMonth(yearMonth, delta)).catch(() => []),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      setHolidays(results.flatMap((r) => (Array.isArray(r) ? r : [])));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [yearMonth]);
+
+  const prevList = lists.prev;
+  const currentList = lists.current;
+  const nextList = lists.next;
+
+  /** "YYYY-MM-DD" -> 공휴일 이름 */
+  const holidayMap = useMemo(() => {
+    const map = new Map();
+    holidays.forEach((h) => map.set(h.date, h.dateName));
+    return map;
+  }, [holidays]);
+
+  /** 보고 있는 달의 공휴일만 (하단 목록용) */
+  const monthHolidays = useMemo(
+    () => holidays.filter((h) => h.date?.startsWith(yearMonth)),
+    [holidays, yearMonth],
+  );
+
+  // 근무지 목록 (이번 달 응답 기준) + 색상
+  const jobs = useMemo(
+    () =>
+      (currentList ?? []).filter(Boolean).map((c, i) => ({
+        id: c.id,
+        name: c.workingPlace,
+        accent: ACCENTS[i % ACCENTS.length],
+      })),
+    [currentList],
+  );
+
+  // "YYYY-MM-DD" → [{ job, rec }]  (꺼진 근무지 제외)
+  const byDay = useMemo(() => {
+    const jobById = new Map(jobs.map((j) => [j.id, j]));
+    const map = new Map();
+    [prevList, currentList, nextList].forEach((list) =>
+      (list ?? []).forEach((c) => {
+        if (!c || hiddenIds.has(c.id)) return;
+        const job = jobById.get(c.id);
+        if (!job) return;
+        (c.workRecords ?? []).forEach((rec) => {
+          if (!rec) return;
+          const arr = map.get(rec.workDay) ?? [];
+          arr.push({ job, rec });
+          map.set(rec.workDay, arr);
+        });
+      }),
+    );
+    return map;
+  }, [prevList, currentList, nextList, jobs, hiddenIds]);
+
+  // 이번 달 요약 (앞/뒤 달 날짜는 제외)
+  const summary = useMemo(() => {
+    let minutes = 0;
+    let wage = 0;
+    byDay.forEach((items, key) => {
+      if (!key.startsWith(yearMonth)) return;
+      items.forEach(({ rec }) => {
+        minutes += rec.totalMinutes || 0;
+        wage += Number(rec.wage) || 0;
+      });
+    });
+    return { minutes, wage };
+  }, [byDay, yearMonth]);
+
+  // 월요일 시작 달력 (필요한 주 수만큼)
+  const weeks = useMemo(() => {
+    const [y, m] = yearMonth.split("-").map(Number);
+    const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const rows = Math.ceil((offset + daysInMonth) / 7);
+    return Array.from({ length: rows }, (_, r) =>
+      Array.from(
+        { length: 7 },
+        (_, c) => new Date(y, m - 1, 1 - offset + r * 7 + c),
+      ),
+    );
+  }, [yearMonth]);
+
+  const toggleJob = useCallback((id) => {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }, []);
+
+  const goPrev = () => setYearMonth((ym) => shiftMonth(ym, -1));
+  const goNext = () => setYearMonth((ym) => shiftMonth(ym, 1));
+  const goToday = () => {
+    setYearMonth(toYearMonth(new Date()));
+    setSelectedDay(dateKey(new Date()));
+  };
+
+  const todayKey = dateKey(new Date());
+  const currentMonthIdx = Number(yearMonth.split("-")[1]) - 1;
+
+  // --- 선택한 날짜 상세 ---
+  const selectedItems = selectedDay ? (byDay.get(selectedDay) ?? []) : [];
+  const hasSelectedItems = selectedItems.length > 0;
+  const selectedHolidayName = selectedDay ? holidayMap.get(selectedDay) : null;
+  const selectedParts = selectedDay ? selectedDay.split("-").map(Number) : null;
+  const selectedDow = selectedParts
+    ? new Date(
+        selectedParts[0],
+        selectedParts[1] - 1,
+        selectedParts[2],
+      ).getDay()
+    : 0;
+  const selectedSummary = selectedItems.reduce(
+    (acc, { rec }) => {
+      acc.minutes += Number(rec.totalMinutes) || 0;
+      acc.wage += Number(rec.wage) || 0;
+      return acc;
+    },
+    { minutes: 0, wage: 0 },
+  );
+
+  return (
+    <AppShell active="jobs">
+      <main className="min-w-0 flex-1">
+        {/* --- 헤더 --- */}
+        <div className="flex items-center justify-between px-1">
+          <Link
+            to="/jobs"
+            aria-label="일자리로 돌아가기"
+            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#3C4557] hover:bg-white"
+          >
+            <Icon.chevronLeft className="h-4 w-4" />
+          </Link>
+          <h1 className="font-serif text-lg text-[#1F2A44]">전체보기</h1>
+          <button
+            type="button"
+            onClick={goToday}
+            className="rounded-full border border-[#E3DAC4] bg-white/70 px-3 py-1.5 text-xs font-medium text-[#3C4557] hover:bg-white"
+          >
+            오늘
+          </button>
+        </div>
+
+        {/* --- 근무지 필터 칩 --- */}
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          {jobs.map((j) => {
+            const active = !hiddenIds.has(j.id);
+            return (
+              <button
+                key={j.id}
+                type="button"
+                onClick={() => toggleJob(j.id)}
+                aria-pressed={active}
+                className="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+                style={
+                  active
+                    ? {
+                        backgroundColor: j.accent.bar,
+                        borderColor: j.accent.bar,
+                        color: "#fff",
+                      }
+                    : {
+                        backgroundColor: "transparent",
+                        borderColor: j.accent.border,
+                        color: j.accent.chipText,
+                      }
+                }
+              >
+                {j.name}
+              </button>
+            );
+          })}
+          {!loading && jobs.length === 0 && !error && (
+            <span className="py-1.5 text-sm text-[#9A927C]">
+              등록된 근무지가 없습니다.
+            </span>
+          )}
+        </div>
+
+        {/* --- 월 이동 + 요약 --- */}
+        <div className="mt-3 flex items-end justify-between gap-3 px-1">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="이전 달"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#3C4557] hover:bg-white/70"
+            >
+              <Icon.chevronLeft className="h-4 w-4" />
+            </button>
+            <span className="font-serif text-2xl text-[#1F2A44]">
+              {formatYearMonthLabel(yearMonth)}
+            </span>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="다음 달"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#3C4557] hover:bg-white/70"
+            >
+              <Icon.chevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="rounded-xl border border-[#E3DAC4] bg-white/70 px-3 py-2 text-right">
+            <p className="text-xs text-[#5C5136]">
+              {formatHoursText(summary.minutes)}
+            </p>
+            <p className="font-mono text-base font-bold text-[#1F2A44]">
+              {KRW.format(summary.wage)}원
+            </p>
+          </div>
+        </div>
+
+        {error && (
+          <div className="mt-3 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
+            {error.message ?? "불러오지 못했습니다"}
+          </div>
+        )}
+
+        {/* --- 달력 --- */}
+        <div
+          className={`mt-3 overflow-hidden rounded-2xl border border-[#E3DAC4] bg-white/80 transition-opacity ${
+            loading ? "opacity-60" : ""
+          }`}
+        >
+          <div className="grid grid-cols-7 border-b border-[#E3DAC4] py-2 text-center text-xs font-medium">
+            {WEEKDAYS.map((w, i) => (
+              <span
+                key={w}
+                style={{
+                  color: i === 5 ? "#4A8FD8" : i === 6 ? "#D2543A" : "#3C4557",
+                }}
+              >
+                {w}
+              </span>
+            ))}
+          </div>
+
+          {weeks.map((week, r) => (
+            <div
+              key={r}
+              className="grid grid-cols-7 border-b border-[#EFE8D5] last:border-b-0"
+            >
+              {week.map((d) => {
+                const key = dateKey(d);
+                const items = byDay.get(key) ?? [];
+                const inMonth = d.getMonth() === currentMonthIdx;
+                const dow = d.getDay();
+                const holidayName = holidayMap.get(key);
+                const isHoliday = Boolean(holidayName);
+                const isToday = key === todayKey;
+                const isSelected = key === selectedDay;
+                const dayWage = items.reduce(
+                  (s, { rec }) => s + (Number(rec.wage) || 0),
+                  0,
+                );
+                // 공휴일/일요일 = 빨강, 토요일 = 파랑
+                const numColor =
+                  isHoliday || dow === 0
+                    ? "#D2543A"
+                    : dow === 6
+                      ? "#4A8FD8"
+                      : "#1F2A44";
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    title={holidayName || undefined}
+                    onClick={() => setSelectedDay(isSelected ? null : key)}
+                    className={`flex min-h-[104px] flex-col items-stretch gap-0.5 rounded-lg border p-0.5 text-center ${
+                      isSelected
+                        ? "border-[#D89B4A] bg-[#F3EFE4]"
+                        : "border-transparent"
+                    } ${inMonth ? "" : "opacity-40"}`}
+                  >
+                    <span
+                      className={`mx-auto mt-0.5 grid h-5 min-w-[20px] place-items-center rounded-full px-1 text-xs ${
+                        isHoliday ? "font-semibold" : ""
+                      }`}
+                      style={{
+                        color: numColor,
+                        border: isToday
+                          ? "1.5px solid #6E9C8F"
+                          : "1.5px solid transparent",
+                      }}
+                    >
+                      {d.getDate()}
+                    </span>
+
+                    {items.map(({ job, rec }) => (
+                      <span
+                        key={rec.id}
+                        className="block truncate rounded-[3px] border-l-[3px] py-px text-[10px] font-medium"
+                        style={{
+                          backgroundColor: job.accent.chip,
+                          borderLeftColor: job.accent.bar,
+                          color: job.accent.chipText,
+                        }}
+                      >
+                        {formatHM(rec.totalMinutes)}
+                      </span>
+                    ))}
+
+                    {items.length > 0 && (
+                      <span className="mt-auto font-mono text-[9px] text-[#1F2A44]">
+                        {KRW.format(dayWage)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+
+          {/* --- 공휴일 목록 (해당 달) --- */}
+          {monthHolidays.length > 0 && (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] px-4 py-3 text-xs text-[#9A927C]">
+              {monthHolidays.map((h) => (
+                <span key={h.date} className="flex items-center gap-1">
+                  <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
+                  {Number(h.date.split("-")[2])}일 · {h.dateName}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* --- 선택한 날짜 (WorkStartPage와 동일한 형식) --- */}
+        {selectedDay && (
+          <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center text-sm text-[#3C4557]">
+                <Icon.calendar className="mr-1.5 h-4 w-4 text-[#9A927C]" />
+                <span className="font-mono font-semibold text-[#1F2A44]">
+                  {selectedParts[1]}월 {selectedParts[2]}일
+                </span>
+                &nbsp;({WEEK_DAYS[selectedDow]})
+                {selectedHolidayName && (
+                  <span className="ml-2 rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
+                    {selectedHolidayName}
+                  </span>
+                )}
+                {hasSelectedItems && (
+                  <span className="ml-2 flex items-center gap-1 font-medium text-[#5C5136]">
+                    <Icon.clock className="h-3.5 w-3.5" />
+                    {minutesToLabel(selectedSummary.minutes)}
+                  </span>
+                )}
+              </div>
+
+              {hasSelectedItems && (
+                <span className="flex shrink-0 items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
+                  <Icon.won className="h-4 w-4 text-[#D89B4A]" />
+                  {KRW.format(selectedSummary.wage)}원
+                </span>
+              )}
+            </div>
+
+            {!hasSelectedItems && (
+              <p className="mt-3 text-sm text-[#9A927C]">
+                근무 기록이 없습니다.
+              </p>
+            )}
+
+            {hasSelectedItems && (
+              <div className="mt-3 space-y-2">
+                {selectedItems.map(({ job, rec }) => {
+                  const nextDay = crossesMidnight(rec.startTime, rec.endTime);
+                  const workMinutes = Number(rec.normalMinutes) || 0;
+                  const breakMinutes =
+                    (Number(rec.breakNormalMinutes) || 0) +
+                    (Number(rec.breakNightMinutes) || 0);
+
+                  return (
+                    <div
+                      key={rec.id}
+                      className="rounded-xl border border-[#E3DAC4] bg-white px-4 py-3"
+                    >
+                      {/* 근무지 */}
+                      <Link
+                        to={`/jobs/${job.id}/start`}
+                        className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                        style={{ color: job.accent.chipText }}
+                      >
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: job.accent.bar }}
+                        />
+                        {job.name}
+                        <Icon.chevronRight className="h-3 w-3" />
+                      </Link>
+
+                      {/* 출퇴근 시각 */}
+                      <p className="flex items-center gap-1.5 text-sm text-[#3C4557]">
+                        <Icon.clock className="h-3.5 w-3.5 text-[#9A927C]" />
+                        {formatTimeKorean(rec.startTime)} ~ {nextDay && "익일 "}
+                        {formatTimeKorean(rec.endTime)}
+                      </p>
+
+                      {/* 근무 / 휴게 / 연장 / 야간 */}
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9A927C]">
+                        <span>근무 {minutesToLabel(workMinutes)}</span>
+                        {breakMinutes > 0 && (
+                          <span>
+                            휴게 {formatTimeKorean(rec.breakStartTime)} ~{" "}
+                            {formatTimeKorean(rec.breakEndTime)} (
+                            {minutesToLabel(breakMinutes)})
+                          </span>
+                        )}
+                        {rec.overtimeMinutes > 0 && (
+                          <span>
+                            연장 {minutesToLabel(rec.overtimeMinutes)}
+                          </span>
+                        )}
+                        {rec.nightMinutes > 0 && (
+                          <span>야간 {minutesToLabel(rec.nightMinutes)}</span>
+                        )}
+                      </div>
+
+                      {rec.note && (
+                        <p className="mt-1 text-xs text-[#9A927C]">
+                          {rec.note}
+                        </p>
+                      )}
+
+                      <p className="mt-1.5 flex items-center gap-1 font-mono text-sm font-semibold text-[#1F2A44]">
+                        <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
+                        {KRW.format(Number(rec.wage) || 0)}원
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </AppShell>
+  );
+}

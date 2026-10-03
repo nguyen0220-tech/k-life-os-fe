@@ -105,3 +105,35 @@ export const WORKING_OVERVIEW_QUERY = gql`
     }
   }
 `;
+
+/**
+ * "전체보기"(AllWorksPage) 달력용 쿼리.
+ * 모든 근무지의 해당 월 근무 기록(workRecords)을 한 번에 내려준다.
+ * 시간 단위는 모두 분(minutes) — 화면에서 시:분으로 변환한다.
+ */
+export const TOTAL_WORKS_QUERY = gql`
+  query TotalWorks($yearMonth: String!) {
+    totalWorks(yearMonth: $yearMonth) {
+      id
+      workingPlace
+      grossSalary
+      totalWorkTimeMinutes
+      workRecords {
+        id
+        startTime
+        endTime
+        workDay
+        breakStartTime
+        breakEndTime
+        overtimeMinutes
+        note
+        totalMinutes
+        normalMinutes
+        nightMinutes
+        breakNormalMinutes
+        breakNightMinutes
+        wage
+      }
+    }
+  }
+`;

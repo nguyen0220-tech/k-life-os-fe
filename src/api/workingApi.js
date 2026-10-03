@@ -3,6 +3,7 @@ import { client } from "./apolloApi.js";
 import {
   WORKING_CONTRACT_QUERY,
   WORKING_OVERVIEW_QUERY,
+  TOTAL_WORKS_QUERY,
 } from "../graphql-queries/workingQueries";
 import { computePaySchedule } from "../components/payScheduleUtils";
 
@@ -68,6 +69,36 @@ export async function fetchWorkplaces(yearMonth) {
     thisMonth: overview?.thisMonth ?? yearMonth,
     workplaces,
   };
+}
+
+/**
+ * AllWorksPage(전체보기 달력)용 — 모든 근무지의 해당 월 근무 기록 조회.
+ * 시간 단위는 모두 분(minutes)으로 내려오므로 화면에서 시:분으로 변환한다.
+ *
+ * @param {string} yearMonth - "YYYY-MM" 형식, 필수
+ * @returns {Promise<Array<{
+ *   id: string,
+ *   workingPlace: string,
+ *   grossSalary: number,
+ *   totalWorkTimeMinutes: number,
+ *   workRecords: Array
+ * }>>}
+ */
+export async function fetchTotalWorks(yearMonth) {
+  if (!yearMonth) {
+    throw new Error("yearMonth는 필수입니다.");
+  }
+
+  const { data } = await client.query({
+    query: TOTAL_WORKS_QUERY,
+    variables: { yearMonth },
+    fetchPolicy: "network-only",
+  });
+
+  return (data?.totalWorks ?? []).filter(Boolean).map((contract) => ({
+    ...contract,
+    workRecords: (contract.workRecords ?? []).filter(Boolean),
+  }));
 }
 
 /**

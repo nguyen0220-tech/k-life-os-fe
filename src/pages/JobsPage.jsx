@@ -29,6 +29,13 @@ const ACCENTS = [
 
 const KRW = new Intl.NumberFormat("ko-KR");
 
+// 백엔드 enum PayCycle { DAILY, WEEKLY, MONTHLY } 과 동일
+const PAY_CYCLE = {
+  DAILY: "DAILY",
+  WEEKLY: "WEEKLY",
+  MONTHLY: "MONTHLY",
+};
+
 function formatMD(dateStr) {
   const d = new Date(dateStr);
   const days = ["일", "월", "화", "수", "목", "금", "토"];
@@ -297,10 +304,13 @@ export default function JobsPage() {
 
         {/* --- 액션 버튼 --- */}
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <button className="flex items-center justify-center gap-2 rounded-2xl border border-[#E3DAC4] bg-white/70 py-3 text-sm font-medium text-[#3C4557] hover:bg-white">
+          <Link
+            to="/jobs/all"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-[#E3DAC4] bg-white/70 py-3 text-sm font-medium text-[#3C4557] hover:bg-white"
+          >
             <Icon.grid className="h-4 w-4 text-[#6E9C8F]" />
             전체보기
-          </button>
+          </Link>
           <a
             href="/jobs/new"
             className="flex items-center justify-center gap-2 rounded-2xl border border-[#E3DAC4] bg-white/70 py-3 text-sm font-medium text-[#3C4557] hover:bg-white"
@@ -333,9 +343,17 @@ export default function JobsPage() {
           {!isLoading &&
             workplaces.map((w, i) => {
               const accent = ACCENTS[i % ACCENTS.length];
-              const isDailyPay = w.payCycle === "DAILY";
+              const isDailyPay = w.payCycle === PAY_CYCLE.DAILY;
+              const isWeeklyDaily = w.payCycle === PAY_CYCLE.WEEKLY;
               const dday = !isDailyPay ? daysUntil(w.payDate) : null;
               const isDeleting = deletingId === w.id;
+
+              // 카드 제목: 일급 → "일급 누적", 주급 → "주간 급여 합계", 그 외 → "이번 달 급여"
+              const amountTitle = isDailyPay
+                ? "일급 누적"
+                : isWeeklyDaily
+                  ? "주간 급여 합계"
+                  : "이번 달 급여";
 
               return (
                 <div
@@ -393,7 +411,7 @@ export default function JobsPage() {
                     <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
                       <div className="text-sm text-[#3C4557]">
                         <p className="font-semibold text-[#1F2A44]">
-                          {isDailyPay ? "일급 누적" : "이번 달 급여"}
+                          {amountTitle}
                         </p>
                         {!isDailyPay && w.payDate && (
                           <p className="mt-0.5 text-xs text-[#9A927C]">

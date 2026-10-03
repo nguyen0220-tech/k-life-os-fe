@@ -10,6 +10,7 @@ import ProfileSettingPage from "./pages/ProfileSettingPage";
 import JobsPage from "./pages/JobsPage";
 import NewWorkplacePage from "./pages/NewWorkplacePage";
 import WorkingStartPage from "./pages/WorkingStartPage";
+import AllWorksPage from "./pages/AllWorksPage";
 
 import "./App.css";
 
@@ -31,6 +32,7 @@ function App() {
         <Route path="/jobs" element={<JobsPage />} />
         <Route path="/jobs/new" element={<NewWorkplacePage />} />
         <Route path="/jobs/:id/start" element={<WorkingStartPage />} />
+        <Route path="/jobs/all" element={<AllWorksPage />} />
       </Routes>
     </BrowserRouter>
   );
