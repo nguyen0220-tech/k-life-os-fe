@@ -444,11 +444,26 @@ export default function JobsPage() {
                     </div>
 
                     <div className="mt-4 flex items-center justify-between border-t border-dashed border-[#E3DAC4] pt-3">
-                      <span className="text-xs text-[#9A927C]">
-                        {w.thisMonthWorkLastDate
-                          ? `${formatMD(w.thisMonthWorkLastDate)} 최근 근무일`
-                          : "이번 달 근무 기록 없음"}
-                      </span>
+                      <div className="min-w-0 pr-3">
+                        <p className="text-xs text-[#9A927C]">
+                          {w.thisMonthWorkLastDate ? (
+                            <>
+                              마지막 근무일{" "}
+                              <span className="font-semibold text-[#1F2A44]">
+                                {formatMD(w.thisMonthWorkLastDate)}
+                              </span>
+                            </>
+                          ) : (
+                            "급여 기준 월의 근무 기록 없음"
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-[#B8AF97]">
+                          * 위 급여가 계산된 달의 마지막 근무일입니다.
+                          {w.thisMonthWorkLastDate &&
+                            ` (${new Date(w.thisMonthWorkLastDate).getMonth() + 1}월 근무분)`}
+                          <br />
+                        </p>
+                      </div>
                       <Link
                         to={`/jobs/${w.id}/start`}
                         className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90"

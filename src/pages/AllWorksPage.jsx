@@ -14,9 +14,11 @@ import { fetchHolidays } from "../api/holidayApi";
  * - 각 날짜: 근무지별 근무시간 바(시:분) + 하루 급여 합계
  * - 우측 요약: 선택된 근무지들의 이번 달 총 근무시간 / 총 급여
  * - 공휴일: 날짜 빨간색 표시 + 달력 하단 목록 + 선택한 날짜 배지
- * - 날짜 클릭 시 WorkStartPage와 동일한 형식으로 근무 상세 표시
+ * - 근무 기록이 있는 날짜 클릭 → WorkStartPage와 동일한 형식으로 근무 상세 표시
  *   (출퇴근 시각 · 근무/휴게/연장/야간 시간 · 메모 · 급여)
- * - 앞/뒤 달의 날짜는 흐리게 표시만 하고 근무 기록은 보여주지 않음
+ * - 근무 기록이 없는 날짜 클릭 → 근무지 선택 모달
+ *   근무지를 고르면 /jobs/:id/start?date=YYYY-MM-DD (WorkStartPage)로 이동
+ * - 앞/뒤 달의 날짜는 흐리게 표시
  * -----------------------------------------------------------------------
  */
 
@@ -51,6 +53,12 @@ function formatYearMonthLabel(yearMonth) {
 
 function dateKey(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** "YYYY-MM-DD" -> { month, day, dow }  (dow: 일요일 = 0) */
+function describeDay(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  return { month: m, day: d, dow: new Date(y, m - 1, d).getDay() };
 }
 
 /** 분 → "4:00" (달력 바용, 짧은 표기) */
@@ -97,8 +105,10 @@ export default function AllWorksPage() {
   // 기본값: 모든 근무지 선택. 끈 근무지 id만 저장한다.
   const [hiddenIds, setHiddenIds] = useState(() => new Set());
   const [selectedDay, setSelectedDay] = useState(null);
+  // 근무지 선택 모달을 띄울 날짜 ("YYYY-MM-DD", null이면 닫힘)
+  const [pickerDay, setPickerDay] = useState(null);
 
-  // 이번 달 근무 기록만 조회 (앞/뒤 달 날짜는 흐리게 표시만 함)
+  // 이번 달 근무 기록 조회 (BE가 앞/뒤 7일까지 함께 내려줌)
   const [currentList, setCurrentList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -140,6 +150,16 @@ export default function AllWorksPage() {
       cancelled = true;
     };
   }, [yearMonth]);
+
+  // 모달이 열려 있으면 ESC로 닫기
+  useEffect(() => {
+    if (!pickerDay) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setPickerDay(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pickerDay]);
 
   /** "YYYY-MM-DD" -> 공휴일 이름 */
   const holidayMap = useMemo(() => {
@@ -226,6 +246,20 @@ export default function AllWorksPage() {
     setSelectedDay(dateKey(new Date()));
   };
 
+  /**
+   * 날짜 클릭
+   * - 근무 기록이 있으면: 하단 상세 토글
+   * - 근무 기록이 없으면: 날짜 선택 + 근무지 선택 모달
+   */
+  const handleDayClick = (key, hasItems) => {
+    if (hasItems) {
+      setSelectedDay((prev) => (prev === key ? null : key));
+    } else {
+      setSelectedDay(key);
+      setPickerDay(key);
+    }
+  };
+
   const todayKey = dateKey(new Date());
   const currentMonthIdx = Number(yearMonth.split("-")[1]) - 1;
 
@@ -233,14 +267,7 @@ export default function AllWorksPage() {
   const selectedItems = selectedDay ? (byDay.get(selectedDay) ?? []) : [];
   const hasSelectedItems = selectedItems.length > 0;
   const selectedHolidayName = selectedDay ? holidayMap.get(selectedDay) : null;
-  const selectedParts = selectedDay ? selectedDay.split("-").map(Number) : null;
-  const selectedDow = selectedParts
-    ? new Date(
-        selectedParts[0],
-        selectedParts[1] - 1,
-        selectedParts[2],
-      ).getDay()
-    : 0;
+  const selected = selectedDay ? describeDay(selectedDay) : null;
   const selectedSummary = selectedItems.reduce(
     (acc, { rec }) => {
       acc.minutes += Number(rec.totalMinutes) || 0;
@@ -249,6 +276,9 @@ export default function AllWorksPage() {
     },
     { minutes: 0, wage: 0 },
   );
+
+  // --- 근무지 선택 모달 ---
+  const picker = pickerDay ? describeDay(pickerDay) : null;
 
   return (
     <AppShell active="jobs">
@@ -397,7 +427,7 @@ export default function AllWorksPage() {
                     key={key}
                     type="button"
                     title={holidayName || undefined}
-                    onClick={() => setSelectedDay(isSelected ? null : key)}
+                    onClick={() => handleDayClick(key, items.length > 0)}
                     className={`flex min-h-[104px] flex-col items-stretch gap-0.5 rounded-lg border p-0.5 text-center ${
                       isSelected
                         ? "border-[#D89B4A] bg-[#F3EFE4]"
@@ -463,9 +493,9 @@ export default function AllWorksPage() {
               <div className="flex flex-wrap items-center text-sm text-[#3C4557]">
                 <Icon.calendar className="mr-1.5 h-4 w-4 text-[#9A927C]" />
                 <span className="font-mono font-semibold text-[#1F2A44]">
-                  {selectedParts[1]}월 {selectedParts[2]}일
+                  {selected.month}월 {selected.day}일
                 </span>
-                &nbsp;({WEEK_DAYS[selectedDow]})
+                &nbsp;({WEEK_DAYS[selected.dow]})
                 {selectedHolidayName && (
                   <span className="ml-2 rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
                     {selectedHolidayName}
@@ -479,11 +509,20 @@ export default function AllWorksPage() {
                 )}
               </div>
 
-              {hasSelectedItems && (
+              {hasSelectedItems ? (
                 <span className="flex shrink-0 items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
                   <Icon.won className="h-4 w-4 text-[#D89B4A]" />
                   {KRW.format(selectedSummary.wage)}원
                 </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPickerDay(selectedDay)}
+                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                >
+                  <Icon.play className="h-3 w-3" />
+                  근무 시간 입력
+                </button>
               )}
             </div>
 
@@ -509,7 +548,7 @@ export default function AllWorksPage() {
                     >
                       {/* 근무지 */}
                       <Link
-                        to={`/jobs/${job.id}/start`}
+                        to={`/jobs/${job.id}/start?date=${selectedDay}`}
                         className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                         style={{ color: job.accent.chipText }}
                       >
@@ -566,6 +605,73 @@ export default function AllWorksPage() {
           </div>
         )}
       </main>
+
+      {/* --- 근무지 선택 모달 (근무 기록이 없는 날짜) --- */}
+      {pickerDay && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPickerDay(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="근무지 선택"
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-serif text-lg text-[#1F2A44]">
+              근무 시간 입력
+            </h2>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-[#5C5136]">
+              <Icon.calendar className="h-4 w-4 text-[#9A927C]" />
+              <span className="font-mono font-semibold text-[#1F2A44]">
+                {picker.month}월 {picker.day}일
+              </span>
+              ({WEEK_DAYS[picker.dow]})
+            </p>
+            <p className="mt-3 text-xs text-[#9A927C]">
+              근무지를 선택하면 근무 시간을 입력할 수 있어요.
+            </p>
+
+            {jobs.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
+                등록된 근무지가 없습니다.
+              </p>
+            ) : (
+              <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
+                {jobs.map((j) => (
+                  <li key={j.id}>
+                    <Link
+                      to={`/jobs/${j.id}/start?date=${pickerDay}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-[#1F2A44] hover:bg-[#F7F3E8]"
+                      style={{ borderColor: j.accent.border }}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: j.accent.bar }}
+                        />
+                        <span className="truncate">{j.name}</span>
+                      </span>
+                      <Icon.chevronRight className="h-4 w-4 shrink-0 text-[#9A927C]" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPickerDay(null)}
+                className="rounded-xl border border-[#E3DAC4] px-4 py-2 text-sm text-[#3C4557] hover:bg-[#F7F3E8]"
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

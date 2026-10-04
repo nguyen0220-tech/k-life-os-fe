@@ -1,6 +1,6 @@
 // pages/WorkStartPage.jsx
 import React, { useEffect, useMemo, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import { Icon } from "../components/icons";
 import {
@@ -19,9 +19,10 @@ import { fetchHolidays } from "../api/holidayApi";
  * 더보기: 나머지 계약 정보 (false/null 항목은 숨김)
  *   - 주휴수당 대상(eligibleForWeeklyHolidayAllowance), 계약 근무 요일(contractualWorkingDays) 포함
  *   - 급여 형태가 일급/월급이면 "주휴수당이 별도로 계산되지 않습니다." 안내 문구 표시
- * 중앙: 달력
- *   - 우측 상단: 이번 달 총 근무시간 + 총 급여 (클라이언트에서 합산)
+ * 중앙: 달력 (월요일 시작, ?date=YYYY-MM-DD 로 진입하면 해당 날짜 선택)
+ *   - 우측 상단: 이번 달 총 근무시간 + 총 급여 (서버 값)
  *   - 공휴일 표시
+ *   - 앞/뒤 달 날짜는 흐리게(opacity) 표시
  *   - 근무 기록이 있는 날짜: 셀에 시간(H:MM)/금액 표시, 클릭 시 하단에 상세
  *     · 각 기록마다 수정/삭제 가능
  *   - 근무 기록이 없는 날짜: 클릭 시 근무 시간 입력 폼(POST /working/record)
@@ -42,7 +43,10 @@ const DAY_OF_WEEK_LABEL = {
   SATURDAY: "토요일",
   SUNDAY: "일요일",
 };
+// Date.getDay() 기준 (일요일 = 0) — 선택한 날짜의 요일 표시용
 const WEEK_DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+// 달력 헤더 (월요일 시작)
+const CALENDAR_HEADER = ["월", "화", "수", "목", "금", "토", "일"];
 
 function ChevronIcon({ dir = "down", className = "" }) {
   const rotate = { down: 0, left: 90, right: -90, up: 180 }[dir];
@@ -189,15 +193,20 @@ function buildExtraFields(contract) {
   return fields;
 }
 
-/** 달력에 표시할 6주 x 7일 셀 배열 생성 */
+/**
+ * 달력에 표시할 셀 배열 생성 (월요일 시작).
+ * 해당 월을 덮는 데 필요한 주 수만큼만 만든다 —
+ * 앞/뒤 달 날짜는 각각 최대 6일이라 BE가 내려주는 앞뒤 7일 범위 안에 들어온다.
+ */
 function buildCalendarCells(viewDate) {
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
-  const firstDay = new Date(year, month, 1);
-  const startOffset = firstDay.getDay();
+  const startOffset = (new Date(year, month, 1).getDay() + 6) % 7; // 월요일 = 0
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const rows = Math.ceil((startOffset + daysInMonth) / 7);
   const gridStart = new Date(year, month, 1 - startOffset);
 
-  return Array.from({ length: 42 }, (_, i) => {
+  return Array.from({ length: rows * 7 }, (_, i) => {
     const cellDate = new Date(gridStart);
     cellDate.setDate(gridStart.getDate() + i);
     return cellDate;
@@ -298,6 +307,14 @@ function recordToForm(record) {
   };
 }
 
+/** 쿼리스트링 ?date=YYYY-MM-DD -> Date. 형식이 맞지 않으면 null */
+function parseDateParam(value) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 /** 숫자만 남기고 나머지는 제거 (빈 값이면 "0") */
 function sanitizeDigits(value) {
   const digitsOnly = value.replace(/[^0-9]/g, "");
@@ -317,10 +334,15 @@ export default function WorkStartPage() {
     d.setHours(0, 0, 0, 0);
     return d;
   }, []);
-  const [viewDate, setViewDate] = useState(
-    new Date(today.getFullYear(), today.getMonth(), 1),
+  // 전체보기(AllWorksPage)에서 넘어온 ?date=YYYY-MM-DD 가 있으면 그 날짜로 시작
+  const [searchParams] = useSearchParams();
+  const [initialDate] = useState(
+    () => parseDateParam(searchParams.get("date")) ?? today,
   );
-  const [selectedDate, setSelectedDate] = useState(today);
+  const [viewDate, setViewDate] = useState(
+    new Date(initialDate.getFullYear(), initialDate.getMonth(), 1),
+  );
+  const [selectedDate, setSelectedDate] = useState(initialDate);
 
   // --- 공휴일 ---
   const [holidays, setHolidays] = useState([]);
@@ -707,11 +729,11 @@ export default function WorkStartPage() {
               </div>
 
               <div className="mt-4 grid grid-cols-7 text-center text-xs text-[#9A927C]">
-                {WEEK_DAYS.map((d, i) => (
+                {CALENDAR_HEADER.map((d, i) => (
                   <div
                     key={d}
                     className={
-                      i === 0 ? "py-1.5 font-medium text-[#C1502E]" : "py-1.5"
+                      i === 6 ? "py-1.5 font-medium text-[#C1502E]" : "py-1.5"
                     }
                   >
                     {d}
@@ -750,14 +772,17 @@ export default function WorkStartPage() {
                         isSelected
                           ? "border-[#C1502E] bg-[#FBEAE3]"
                           : "border-transparent hover:bg-[#F3E4C4]",
-                      ].join(" ")}
+                        !inMonth && "opacity-40",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                     >
                       <span
                         className={[
                           "flex h-6 w-6 items-center justify-center rounded-full text-xs",
-                          !inMonth && "text-[#D8CFB6]",
-                          inMonth && !isRedDay && "text-[#3C4557]",
-                          inMonth && isRedDay && "font-semibold text-[#C1502E]",
+                          isRedDay
+                            ? "font-semibold text-[#C1502E]"
+                            : "text-[#3C4557]",
                           isToday && "ring-1 ring-[#4E7C6E]",
                         ]
                           .filter(Boolean)

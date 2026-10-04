@@ -31,6 +31,8 @@ import AppShell from "../components/AppShell";
  *   - Tô đỏ ngày lễ trong lịch (và hiện tên ngày lễ khi hover / trong danh sách bên dưới lịch)
  *   - Chủ nhật cũng luôn được tô đỏ, không phụ thuộc vào danh sách ngày lễ
  *
+ * Lịch hiển thị theo thứ tự Thứ Hai -> Chủ Nhật (cột cuối = Chủ Nhật).
+ *
  * Hiển thị dạng biểu đồ:
  *   - ExpiryMeter          : thanh thời gian còn lại của visa / TOPIK
  *   - WeeklyWorkHoursCard  : vòng tròn giờ làm thêm trong tuần (BE trả phút -> đổi sang giờ)
@@ -71,7 +73,9 @@ function isNoTopik(level) {
 }
 
 // ---------- Helpers ----------
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+// Thứ tự cột của lịch: Thứ Hai -> Chủ Nhật (cột cuối = Chủ Nhật)
+const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
+const SUNDAY_COLUMN = 6;
 const MONTH_NAMES = [
   "1월",
   "2월",
@@ -98,7 +102,8 @@ function toYearMonthString(year, month) {
   return `${year}-${pad(month + 1)}`;
 }
 function buildMonthGrid(year, month) {
-  const firstWeekday = new Date(year, month, 1).getDay();
+  // Date.getDay(): CN = 0 ... T7 = 6  ->  đổi sang T2 = 0 ... CN = 6
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const daysInPrevMonth = new Date(year, month, 0).getDate();
 
@@ -373,12 +378,14 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Weekday row */}
+          {/* Weekday row (월 → 일) */}
           <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-[#9A927C]">
             {WEEKDAYS.map((w, i) => (
               <div
                 key={w}
-                className={i === 0 ? "py-1.5 text-[#C1502E]" : "py-1.5"}
+                className={
+                  i === SUNDAY_COLUMN ? "py-1.5 text-[#C1502E]" : "py-1.5"
+                }
               >
                 {w}
               </div>
@@ -396,8 +403,8 @@ export default function HomePage() {
                 viewMonth === today.getMonth() &&
                 viewYear === today.getFullYear();
               const hasMemo = cell.inMonth && memosByDay[key]?.length > 0;
-              const columnIndex = idx % 7; // 0 = 일요일
-              const isSunday = columnIndex === 0;
+              const columnIndex = idx % 7; // 0 = 월요일 ... 6 = 일요일
+              const isSunday = columnIndex === SUNDAY_COLUMN;
               const holidayName = cell.inMonth ? holidayMap.get(key) : null;
               const isHoliday = Boolean(holidayName);
               const isRedDay = cell.inMonth && (isSunday || isHoliday);
