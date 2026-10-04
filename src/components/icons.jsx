@@ -486,4 +486,153 @@ export const Icon = {
       <circle cx="16.8" cy="16.8" r="2.4" />
     </svg>
   ),
+
+  // chuyển sang chế độ nhập bàn phím
+  keyboard: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect
+        x="2.5"
+        y="6"
+        width="19"
+        height="12"
+        rx="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M9 14.5h6"
+        strokeLinecap="round"
+      />
+    </svg>
+  ),
+
+  // quay lại chế độ đồng hồ
+  clock: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.2 2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+
+  // nút "오늘" (lịch có chấm đánh dấu ngày hôm nay)
+  today: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" strokeLinecap="round" />
+      <circle cx="12" cy="15.2" r="1.7" fill="currentColor" stroke="none" />
+    </svg>
+  ),
+
+  // giờ nghỉ / 휴게
+  coffee: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M5 10h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16 11.5h1.5a2 2 0 0 1 0 4H16"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 3.5c0 1 1 1.2 1 2.2M12 3.5c0 1 1 1.2 1 2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  ),
+
+  // giờ làm thêm / 연장
+  hourglass: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path d="M7 3.5h10M7 20.5h10" strokeLinecap="round" />
+      <path
+        d="M8 3.5v3.2a4 4 0 0 0 1.6 3.2L12 12l-2.4 2.1A4 4 0 0 0 8 17.3v3.2M16 3.5v3.2a4 4 0 0 1-1.6 3.2L12 12l2.4 2.1a4 4 0 0 1 1.6 3.2v3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+
+  // giờ làm ban đêm / 야간
+  moon: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+
+  // trạng thái trống (chưa có bản ghi / chưa có nơi làm việc)
+  inbox: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M4 13.5 6.4 6a2 2 0 0 1 1.9-1.4h7.4A2 2 0 0 1 17.6 6L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-4.5Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4 13.5h4.5l1 2h5l1-2H20"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+
+  // nút hủy / đóng
+  close: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+    </svg>
+  ),
 };

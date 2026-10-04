@@ -296,8 +296,9 @@ export default function AllWorksPage() {
           <button
             type="button"
             onClick={goToday}
-            className="rounded-full border border-[#E3DAC4] bg-white/70 px-3 py-1.5 text-xs font-medium text-[#3C4557] hover:bg-white"
+            className="flex items-center gap-1 rounded-full border border-[#E3DAC4] bg-white/70 px-3 py-1.5 text-xs font-medium text-[#3C4557] hover:bg-white"
           >
+            <Icon.today className="h-3.5 w-3.5 text-[#D89B4A]" />
             오늘
           </button>
         </div>
@@ -312,7 +313,7 @@ export default function AllWorksPage() {
                 type="button"
                 onClick={() => toggleJob(j.id)}
                 aria-pressed={active}
-                className="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
                 style={
                   active
                     ? {
@@ -327,12 +328,14 @@ export default function AllWorksPage() {
                       }
                 }
               >
+                <Icon.building className="h-3.5 w-3.5" />
                 {j.name}
               </button>
             );
           })}
           {!loading && jobs.length === 0 && !error && (
-            <span className="py-1.5 text-sm text-[#9A927C]">
+            <span className="flex items-center gap-1.5 py-1.5 text-sm text-[#9A927C]">
+              <Icon.briefcase className="h-4 w-4" />
               등록된 근무지가 없습니다.
             </span>
           )}
@@ -362,18 +365,21 @@ export default function AllWorksPage() {
             </button>
           </div>
           <div className="rounded-xl border border-[#E3DAC4] bg-white/70 px-3 py-2 text-right">
-            <p className="text-xs text-[#5C5136]">
+            <p className="flex items-center justify-end gap-1 text-xs text-[#5C5136]">
+              <Icon.clock className="h-3 w-3 text-[#9A927C]" />
               {formatHoursText(summary.minutes)}
             </p>
-            <p className="font-mono text-base font-bold text-[#1F2A44]">
+            <p className="flex items-center justify-end gap-1 font-mono text-base font-bold text-[#1F2A44]">
+              <Icon.won className="h-4 w-4 text-[#D89B4A]" />
               {KRW.format(summary.wage)}원
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="mt-3 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
-            {error.message ?? "불러오지 못했습니다"}
+          <div className="mt-3 flex items-start gap-2 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
+            <Icon.alert className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error.message ?? "불러오지 못했습니다"}</span>
           </div>
         )}
 
@@ -527,7 +533,8 @@ export default function AllWorksPage() {
             </div>
 
             {!hasSelectedItems && (
-              <p className="mt-3 text-sm text-[#9A927C]">
+              <p className="mt-3 flex items-center gap-1.5 text-sm text-[#9A927C]">
+                <Icon.inbox className="h-4 w-4" />
                 근무 기록이 없습니다.
               </p>
             )}
@@ -569,27 +576,36 @@ export default function AllWorksPage() {
 
                       {/* 근무 / 휴게 / 연장 / 야간 */}
                       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9A927C]">
-                        <span>근무 {minutesToLabel(workMinutes)}</span>
+                        <span className="flex items-center gap-1">
+                          <Icon.briefcase className="h-3 w-3" />
+                          근무 {minutesToLabel(workMinutes)}
+                        </span>
                         {breakMinutes > 0 && (
-                          <span>
+                          <span className="flex items-center gap-1">
+                            <Icon.coffee className="h-3 w-3" />
                             휴게 {formatTimeKorean(rec.breakStartTime)} ~{" "}
                             {formatTimeKorean(rec.breakEndTime)} (
                             {minutesToLabel(breakMinutes)})
                           </span>
                         )}
                         {rec.overtimeMinutes > 0 && (
-                          <span>
+                          <span className="flex items-center gap-1">
+                            <Icon.hourglass className="h-3 w-3" />
                             연장 {minutesToLabel(rec.overtimeMinutes)}
                           </span>
                         )}
                         {rec.nightMinutes > 0 && (
-                          <span>야간 {minutesToLabel(rec.nightMinutes)}</span>
+                          <span className="flex items-center gap-1">
+                            <Icon.moon className="h-3 w-3" />
+                            야간 {minutesToLabel(rec.nightMinutes)}
+                          </span>
                         )}
                       </div>
 
                       {rec.note && (
-                        <p className="mt-1 text-xs text-[#9A927C]">
-                          {rec.note}
+                        <p className="mt-1 flex items-start gap-1 text-xs text-[#9A927C]">
+                          <Icon.edit className="mt-0.5 h-3 w-3 shrink-0" />
+                          <span>{rec.note}</span>
                         </p>
                       )}
 
@@ -619,7 +635,8 @@ export default function AllWorksPage() {
             className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="font-serif text-lg text-[#1F2A44]">
+            <h2 className="flex items-center gap-2 font-serif text-lg text-[#1F2A44]">
+              <Icon.clock className="h-5 w-5 text-[#D89B4A]" />
               근무 시간 입력
             </h2>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-[#5C5136]">
@@ -634,7 +651,8 @@ export default function AllWorksPage() {
             </p>
 
             {jobs.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
+              <p className="mt-3 flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
+                <Icon.briefcase className="h-6 w-6" />
                 등록된 근무지가 없습니다.
               </p>
             ) : (
@@ -664,8 +682,9 @@ export default function AllWorksPage() {
               <button
                 type="button"
                 onClick={() => setPickerDay(null)}
-                className="rounded-xl border border-[#E3DAC4] px-4 py-2 text-sm text-[#3C4557] hover:bg-[#F7F3E8]"
+                className="flex items-center gap-1.5 rounded-xl border border-[#E3DAC4] px-4 py-2 text-sm text-[#3C4557] hover:bg-[#F7F3E8]"
               >
+                <Icon.close className="h-3.5 w-3.5" />
                 취소
               </button>
             </div>

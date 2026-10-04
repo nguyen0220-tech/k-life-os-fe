@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import { Icon } from "../components/icons";
+import TimePicker from "../components/TimePicker";
 import {
   fetchWorkingContract,
   createWorkRecord,
@@ -277,6 +278,29 @@ function formatTimeKorean(timeStr) {
   return `${period} ${h12}:${String(m).padStart(2, "0")}`;
 }
 
+/**
+ * 시간 입력 버튼 — 누르면 TimePicker(시계 다이얼)가 열린다.
+ * value: "HH:mm" (없으면 "시간 선택" 표시)
+ */
+function TimeField({ value, onClick, disabled = false, spaced = true }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${
+        spaced ? "mt-1 " : ""
+      }flex w-full items-center justify-between rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-left text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A] disabled:cursor-not-allowed disabled:bg-[#F5F1E6] disabled:text-[#C9C0A6]`}
+    >
+      {value ? (
+        formatTimeKorean(value)
+      ) : (
+        <span className="text-[#C9C0A6]">시간 선택</span>
+      )}
+    </button>
+  );
+}
+
 /** 퇴근 시간이 출근 시간보다 이르면(자정을 넘김) "익일" 여부 판단 */
 function crossesMidnight(startTime, endTime) {
   if (!startTime || !endTime) return false;
@@ -354,6 +378,8 @@ export default function WorkStartPage() {
   const [formError, setFormError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState(null);
+  // 열려 있는 시간 선택기: "startTime" | "endTime" | "breakStartTime" | "breakEndTime" | null
+  const [pickerField, setPickerField] = useState(null);
 
   // --- 삭제 ---
   const [deletingRecordId, setDeletingRecordId] = useState(null);
@@ -984,14 +1010,9 @@ export default function WorkStartPage() {
                         <Icon.clock className="h-3 w-3" />
                         출근 시간
                       </span>
-                      <input
-                        type="time"
-                        required
+                      <TimeField
                         value={form.startTime}
-                        onChange={(e) =>
-                          updateForm("startTime", e.target.value)
-                        }
-                        className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                        onClick={() => setPickerField("startTime")}
                       />
                     </label>
 
@@ -1000,12 +1021,9 @@ export default function WorkStartPage() {
                         <Icon.clock className="h-3 w-3" />
                         퇴근 시간
                       </span>
-                      <input
-                        type="time"
-                        required
+                      <TimeField
                         value={form.endTime}
-                        onChange={(e) => updateForm("endTime", e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                        onClick={() => setPickerField("endTime")}
                       />
                     </label>
 
@@ -1035,25 +1053,17 @@ export default function WorkStartPage() {
                       </label>
                     </div>
                     <div className="mt-1.5 grid grid-cols-2 gap-3">
-                      <input
-                        type="time"
+                      <TimeField
+                        spaced={false}
                         disabled={form.noBreak}
-                        required={!form.noBreak}
                         value={form.breakStartTime}
-                        onChange={(e) =>
-                          updateForm("breakStartTime", e.target.value)
-                        }
-                        className="w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A] disabled:cursor-not-allowed disabled:bg-[#F5F1E6] disabled:text-[#C9C0A6]"
+                        onClick={() => setPickerField("breakStartTime")}
                       />
-                      <input
-                        type="time"
+                      <TimeField
+                        spaced={false}
                         disabled={form.noBreak}
-                        required={!form.noBreak}
                         value={form.breakEndTime}
-                        onChange={(e) =>
-                          updateForm("breakEndTime", e.target.value)
-                        }
-                        className="w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A] disabled:cursor-not-allowed disabled:bg-[#F5F1E6] disabled:text-[#C9C0A6]"
+                        onClick={() => setPickerField("breakEndTime")}
                       />
                     </div>
                   </div>
@@ -1147,6 +1157,17 @@ export default function WorkStartPage() {
             </div>
           </>
         )}
+
+        {/* --- 출근/퇴근/휴게 시간 선택기 --- */}
+        <TimePicker
+          open={pickerField !== null}
+          value={pickerField ? form[pickerField] : undefined}
+          onConfirm={(v) => {
+            updateForm(pickerField, v);
+            setPickerField(null);
+          }}
+          onCancel={() => setPickerField(null)}
+        />
       </main>
     </AppShell>
   );
