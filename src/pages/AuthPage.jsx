@@ -5,7 +5,7 @@ import {
   login,
   register,
   checkExisting,
-  findAccount, // TODO: authApi.js에 추가 필요 (아래 안내 참고)
+  findAccount,
   requestFindPassword,
   CHECK_EXISTING_TYPE,
 } from "../api/authApi";
@@ -16,6 +16,7 @@ import {
 } from "../constants/enums";
 import { decodeJwtPayload } from "../components/jwt";
 import { Icon } from "../components/icons";
+import { BrandLogo } from "../components/Brand";
 
 const initialFormState = {
   username: "",
@@ -457,8 +458,9 @@ function AuthPage() {
 
       <Link
         to="/"
-        className="relative z-10 text-xl font-bold text-white drop-shadow-md mb-10"
+        className="relative z-10 mb-10 flex items-center gap-2.5 text-xl font-bold text-white drop-shadow-md"
       >
+        <BrandLogo />
         KLifeOS
       </Link>
 

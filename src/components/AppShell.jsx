@@ -1,6 +1,7 @@
 // components/AppShell.jsx
 import React, { useEffect, useState } from "react";
 import { Icon } from "./icons";
+import { BrandLogo, BrandWordmark } from "./Brand";
 import { fetchNavbarProfile } from "../api/profileApi";
 
 // href có -> link điều hướng thật; không có href -> nút placeholder (기능 chưa làm)
@@ -14,20 +15,6 @@ export const MENU_ITEMS = [
   { key: "settings", label: "설정", icon: Icon.gear, note: "기능 6" },
 ];
 
-// Logo mark dùng chung cho navbar và drawer mobile
-function BrandLogo({ size = "h-9 w-9" }) {
-  return (
-    <div
-      className={`relative grid ${size} shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#1F2A44] to-[#2C3A5C] text-[#F7F3EA] shadow-sm ring-1 ring-[#6E9C8F]/40`}
-    >
-      <span className="font-serif text-base font-semibold leading-none tracking-tight">
-        K
-      </span>
-      <span className="absolute -bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-[#6E9C8F]" />
-    </div>
-  );
-}
-
 /**
  * AppShell
  * -----------------------------------------------------------------------
@@ -36,6 +23,8 @@ function BrandLogo({ size = "h-9 w-9" }) {
  * `sidebarTop` = (tuỳ chọn) node hiển thị phía TRÊN menu ở sidebar trái
  *                (vd: thẻ 학생증). Sidebar cuộn sticky theo cả khối này + menu.
  * Truyền children là phần nội dung chính (center + right column tuỳ page tự dựng).
+ *
+ * Logo/wordmark nằm ở ./Brand (BrandLogo, BrandWordmark) để dùng chung nhiều trang.
  *
  * RESPONSIVE:
  *   - >= lg (1024px): sidebar hiển thị cố định như cũ (sticky bên trái).
@@ -153,9 +142,7 @@ export default function AppShell({ active, sidebarTop, children }) {
 
           <a href="/" className="flex items-center gap-2.5">
             <BrandLogo />
-            <span className="font-serif text-lg tracking-tight text-[#1F2A44]">
-              KLifeOS
-            </span>
+            <BrandWordmark />
           </a>
 
           <div className="mx-auto hidden max-w-md flex-1 items-center gap-2 rounded-full border border-[#E3DAC4] bg-white/70 px-4 py-2 md:flex">
@@ -210,9 +197,7 @@ export default function AppShell({ active, sidebarTop, children }) {
         <div className="flex h-16 items-center justify-between border-b border-[#E3DAC4] px-4">
           <div className="flex items-center gap-2.5">
             <BrandLogo size="h-8 w-8" />
-            <span className="font-serif text-lg tracking-tight text-[#1F2A44]">
-              KLifeOS
-            </span>
+            <BrandWordmark />
           </div>
           <button
             onClick={() => setIsMenuOpen(false)}

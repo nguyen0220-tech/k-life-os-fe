@@ -78,8 +78,8 @@ export const WORKING_CONTRACT_QUERY = gql`
  * 급여 요율 등 상세 정산 정보는 더 이상 여기 포함되지 않는다.
  */
 export const WORKING_OVERVIEW_QUERY = gql`
-  query WorkingOverview($yearMonth: String!) {
-    workingContracts(yearMonth: $yearMonth) {
+  query WorkingOverview {
+    workingContracts {
       jobs
       thisMonth
       data {

@@ -28,22 +28,18 @@ export async function fetchWorkingContract(id, yearMonth) {
 
 /**
  * JobsPage(대시보드)용 근무지 목록 조회.
+ * workingContracts 쿼리는 더 이상 yearMonth를 받지 않는다 — 기준 월은
+ * BE가 결정하고 응답의 thisMonth("YYYY-MM")로 내려준다.
  * BE가 thisMonthWorkLastDate/netSalary를 직접 내려주고, target(PayDayTarget
  * union: PayDayDaily/PayDayWeekly/PayDayMonthly)으로 급여 주기 정보를 내려준다.
  * 실제 "다음 급여일"은 target만으로는 BE가 계산해주지 않으므로
  * computePaySchedule(payScheduleUtils.js)로 클라이언트에서 추정한다.
  *
- * @param {string} yearMonth - "YYYY-MM" 형식, 필수
- * @returns {Promise<{ jobs: number, thisMonth: string, workplaces: Array }>}
+ * @returns {Promise<{ jobs: number, thisMonth: string|null, workplaces: Array }>}
  */
-export async function fetchWorkplaces(yearMonth) {
-  if (!yearMonth) {
-    throw new Error("yearMonth는 필수입니다.");
-  }
-
+export async function fetchWorkplaces() {
   const { data } = await client.query({
     query: WORKING_OVERVIEW_QUERY,
-    variables: { yearMonth },
     fetchPolicy: "network-only",
   });
 
@@ -66,7 +62,7 @@ export async function fetchWorkplaces(yearMonth) {
 
   return {
     jobs: overview?.jobs ?? workplaces.length,
-    thisMonth: overview?.thisMonth ?? yearMonth,
+    thisMonth: overview?.thisMonth ?? null,
     workplaces,
   };
 }

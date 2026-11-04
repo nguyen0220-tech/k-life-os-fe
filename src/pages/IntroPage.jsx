@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { logout } from "../api/authApi";
 import { Icon } from "../components/icons";
+import { BrandLogo, BrandWordmark } from "../components/Brand";
 
 function IntroPage() {
   const navigate = useNavigate();
@@ -36,10 +37,10 @@ function IntroPage() {
     <div className="min-h-screen bg-gray-50 text-gray-800">
       {/* Header */}
       <header className="flex items-center justify-between px-8 py-4 bg-white shadow-sm sticky top-0 z-10">
-        <div className="flex items-center gap-2 text-xl font-bold text-blue-600">
-          <Icon.book className="w-6 h-6" />
-          KLifeOS
-        </div>
+        <a href="/" className="flex items-center gap-2.5">
+          <BrandLogo />
+          <BrandWordmark className="text-xl" />
+        </a>
         <nav className="hidden md:flex gap-6 text-sm font-medium text-gray-600">
           <a
             href="#features"

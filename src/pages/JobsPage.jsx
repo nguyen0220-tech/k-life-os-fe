@@ -15,16 +15,50 @@ import { Link } from "react-router-dom";
  * "일자리" — 급여 현황 대시보드. 근무지별 이번 달 실수령액(netSalary)과
  * 급여일(payDate, 클라이언트에서 payScheduleUtils로 추정) · 마지막 근무일
  * (thisMonthWorkLastDate)을 통장/명세서(passbook) 느낌으로 보여준다.
- * 상단에서 이전/다음 달로 이동하며 각 월의 급여 현황을 조회할 수 있다.
+ *
+ * 변경: BE의 workingContracts 쿼리가 더 이상 yearMonth를 받지 않으므로
+ * 월 이동 기능을 제거했다. 기준 월은 응답의 thisMonth(서버 기준)를 사용한다.
  * 수정(다이얼로그)/삭제 후에는 fetchWorkplaces()를 다시 호출해 목록을 새로고침한다.
  * -----------------------------------------------------------------------
  */
 
 const ACCENTS = [
-  { border: "#D8CFB6", chip: "#EFE8D5", chipText: "#8B8471", bar: "#9A927C" },
-  { border: "#BFE0D6", chip: "#E7F0EC", chipText: "#4E7C6E", bar: "#6E9C8F" },
-  { border: "#EFD6A8", chip: "#FBF1DE", chipText: "#9A6B22", bar: "#D89B4A" },
-  { border: "#E9C1B2", chip: "#FBEAE3", chipText: "#A24A2C", bar: "#C1502E" },
+  // nâu xám
+  {
+    border: "#8C6B63",
+    bg: "#EDE6E3",
+    chip: "#DCCFCB",
+    chipText: "#6B4A43",
+    bar: "#8C6B63",
+    amount: "#6B4A43",
+  },
+  // cam
+  {
+    border: "#F2A650",
+    bg: "#FFEFD9",
+    chip: "#FFDDB0",
+    chipText: "#B26A12",
+    bar: "#F2A650",
+    amount: "#C77A10",
+  },
+  // xanh dương
+  {
+    border: "#5BB5E8",
+    bg: "#E4F4FD",
+    chip: "#C4E6F9",
+    chipText: "#2B7FB0",
+    bar: "#5BB5E8",
+    amount: "#2B8CC4",
+  },
+  // xanh lá
+  {
+    border: "#6DB86B",
+    bg: "#E7F4E4",
+    chip: "#CBE8C6",
+    chipText: "#3D8A3B",
+    bar: "#6DB86B",
+    amount: "#3E8E3C",
+  },
 ];
 
 const KRW = new Intl.NumberFormat("ko-KR");
@@ -62,16 +96,25 @@ function toYearMonth(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function shiftMonth(yearMonth, delta) {
-  const [y, m] = yearMonth.split("-").map(Number);
-  // day를 1로 고정해 말일 넘어가는 이슈(예: 31일 + 1달) 방지
-  const d = new Date(y, m - 1 + delta, 1);
-  return toYearMonth(d);
-}
-
+// "2026-11" -> "2026년 11월"
 function formatYearMonthLabel(yearMonth) {
   const [y, m] = (yearMonth || "").split("-");
-  return y && m ? `${y}년 ${Number(m)}월` : yearMonth;
+  return y && m ? `${y}년 ${Number(m)}월` : (yearMonth ?? "");
+}
+
+function CalendarIcon(props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...props}
+    >
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17M8 3.5v3M16 3.5v3" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 /**
@@ -169,9 +212,10 @@ function EditWorkplaceModal({ workplace, onClose, onSaved }) {
 }
 
 export default function JobsPage() {
-  const [yearMonth, setYearMonth] = useState(() => toYearMonth(new Date()));
   const [workplaces, setWorkplaces] = useState([]);
   const [jobsCount, setJobsCount] = useState(0);
+  // 서버가 내려주는 기준 월 ("YYYY-MM"). 없으면 클라이언트 현재 월로 대체.
+  const [thisMonth, setThisMonth] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -180,19 +224,24 @@ export default function JobsPage() {
   // 삭제 진행 중인 id (버튼 비활성화용)
   const [deletingId, setDeletingId] = useState(null);
 
-  const loadWorkplaces = useCallback(async (ym) => {
+  const applyOverview = useCallback((overview) => {
+    setWorkplaces(overview.workplaces);
+    setJobsCount(overview.jobs);
+    setThisMonth(overview.thisMonth ?? null);
+  }, []);
+
+  const loadWorkplaces = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const overview = await fetchWorkplaces(ym);
-      setWorkplaces(overview.workplaces);
-      setJobsCount(overview.jobs);
+      const overview = await fetchWorkplaces();
+      applyOverview(overview);
     } catch (e) {
       setError(e.message ?? "불러오지 못했습니다");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applyOverview]);
 
   useEffect(() => {
     let cancelled = false;
@@ -200,10 +249,9 @@ export default function JobsPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const overview = await fetchWorkplaces(yearMonth);
+        const overview = await fetchWorkplaces();
         if (cancelled) return;
-        setWorkplaces(overview.workplaces);
-        setJobsCount(overview.jobs);
+        applyOverview(overview);
       } catch (e) {
         if (!cancelled) setError(e.message ?? "불러오지 못했습니다");
       } finally {
@@ -213,7 +261,7 @@ export default function JobsPage() {
     return () => {
       cancelled = true;
     };
-  }, [yearMonth]);
+  }, [applyOverview]);
 
   const totalPay = useMemo(
     () => workplaces.reduce((sum, w) => sum + (w.amount || 0), 0),
@@ -221,19 +269,9 @@ export default function JobsPage() {
   );
 
   const periodLabel = useMemo(
-    () => formatYearMonthLabel(yearMonth),
-    [yearMonth],
+    () => formatYearMonthLabel(thisMonth || toYearMonth(new Date())),
+    [thisMonth],
   );
-
-  const goPrevMonth = useCallback(
-    () => setYearMonth((ym) => shiftMonth(ym, -1)),
-    [],
-  );
-  const goNextMonth = useCallback(
-    () => setYearMonth((ym) => shiftMonth(ym, 1)),
-    [],
-  );
-  const goToday = useCallback(() => setYearMonth(toYearMonth(new Date())), []);
 
   const handleDelete = useCallback(
     async (workplace) => {
@@ -241,65 +279,48 @@ export default function JobsPage() {
       setDeletingId(workplace.id);
       try {
         await deleteWorkingContract(workplace.id);
-        await loadWorkplaces(yearMonth); // 삭제 후 목록 새로고침
+        await loadWorkplaces(); // 삭제 후 목록 새로고침
       } catch (e) {
         alert(e.message ?? "삭제에 실패했습니다.");
       } finally {
         setDeletingId(null);
       }
     },
-    [loadWorkplaces, yearMonth],
+    [loadWorkplaces],
   );
 
-  const handleSaved = useCallback(
-    () => loadWorkplaces(yearMonth),
-    [loadWorkplaces, yearMonth],
-  );
+  const handleSaved = useCallback(() => loadWorkplaces(), [loadWorkplaces]);
 
   return (
     <AppShell active="jobs">
       <main className="min-w-0 flex-1">
-        {/* --- 월 이동 컨트롤 --- */}
-        <div className="flex items-center justify-between px-1">
-          <button
-            type="button"
-            onClick={goPrevMonth}
-            aria-label="이전 달"
-            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#3C4557] hover:bg-white"
-          >
-            <Icon.chevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={goToday}
-            className="font-serif text-base text-[#1F2A44] hover:underline"
-          >
-            {periodLabel}
-          </button>
-          <button
-            type="button"
-            onClick={goNextMonth}
-            aria-label="다음 달"
-            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#3C4557] hover:bg-white"
-          >
-            <Icon.chevronRight className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* --- 이번 달 총 급여 요약 (통장 표지 느낌) --- */}
-        <div className="mt-3 overflow-hidden rounded-2xl border border-[#E3DAC4] bg-gradient-to-br from-[#F3E4C4] to-[#EAD8AE] p-6">
-          <p className="text-sm font-medium text-[#5C5136]">
-            총 급여{" "}
-            <span className="font-mono text-xs text-[#8B8471]">
-              (근무지 {jobsCount}개)
-            </span>
-          </p>
-          <p className="mt-2 font-mono text-4xl font-bold tracking-tight text-[#1F2A44]">
+        {/* --- 총 급여 요약 카드 --- */}
+        <div className="overflow-hidden rounded-3xl border border-[#EFE8D5] bg-white px-5 pb-4 pt-5 shadow-sm">
+          <p className="text-base font-semibold text-[#1F2A44]">총 급여</p>
+          <p className="mt-1 font-mono text-4xl font-bold tracking-tight text-[#3F6B52]">
             ₩{KRW.format(totalPay)}
           </p>
-          <p className="mt-4 text-right font-serif text-sm text-[#5C5136]">
-            {periodLabel}
-          </p>
+
+          <div className="mt-4 grid grid-cols-2 border-t border-[#EFE8D5]">
+            <div className="flex items-center gap-3 border-r border-[#EFE8D5] py-3 pr-3">
+              <Icon.building className="h-5 w-5 shrink-0 text-[#6B7280]" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9A927C]">근무지</p>
+                <p className="text-base font-semibold text-[#1F2A44]">
+                  {jobsCount}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 py-3 pl-4">
+              <CalendarIcon className="h-5 w-5 shrink-0 text-[#6B7280]" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9A927C]">기준 월</p>
+                <p className="truncate text-base font-semibold text-[#1F2A44]">
+                  {periodLabel}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* --- 액션 버튼 --- */}
@@ -335,8 +356,8 @@ export default function JobsPage() {
 
           {!isLoading && !error && workplaces.length === 0 && (
             <div className="rounded-2xl border border-dashed border-[#E3DAC4] bg-white/50 px-4 py-10 text-center text-sm text-[#9A927C]">
-              {periodLabel}에 등록된 근무지가 없습니다. &ldquo;새
-              근무지&rdquo;를 눌러 추가해보세요.
+              등록된 근무지가 없습니다. &ldquo;새 근무지&rdquo;를 눌러
+              추가해보세요.
             </div>
           )}
 
@@ -358,8 +379,11 @@ export default function JobsPage() {
               return (
                 <div
                   key={w.id}
-                  className="overflow-hidden rounded-2xl border bg-white/80"
-                  style={{ borderColor: accent.border }}
+                  className="overflow-hidden rounded-2xl border"
+                  style={{
+                    borderColor: accent.border,
+                    backgroundColor: accent.bg,
+                  }}
                 >
                   <div
                     className="h-1.5 w-full"
@@ -434,7 +458,10 @@ export default function JobsPage() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-mono text-2xl font-bold text-[#1F2A44]">
+                        <p
+                          className="font-mono text-2xl font-bold"
+                          style={{ color: accent.amount }}
+                        >
                           {KRW.format(w.amount)}원
                         </p>
                         <p className="mt-0.5 font-mono text-xs text-[#9A927C]">
