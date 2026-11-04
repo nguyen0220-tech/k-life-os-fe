@@ -36,7 +36,7 @@ export const WORKING_CONTRACT_QUERY = gql`
         }
         ... on MonthlyWorking {
           payType
-          isEndOfMonthPay
+          endOfMonthPay
           payDayOfMonth
           weekendRate
           holidayRate

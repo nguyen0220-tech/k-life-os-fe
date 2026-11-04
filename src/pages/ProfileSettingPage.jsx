@@ -35,6 +35,10 @@ import {
  * CẬP NHẬT MỚI: thêm nút "비밀번호 변경" ngay trên khối "기본 정보",
  * bấm vào mở modal đổi mật khẩu (oldPassword/newPassword/confirmPassword)
  * -> POST /profile/password.
+ *
+ * CẬP NHẬT MỚI NHẤT: khi upload avatar có overlay + spinner luôn hiển thị
+ * (không phụ thuộc hover), dòng trạng thái "업로드 중..." và thông báo
+ * thành công "아바타가 변경되었습니다".
  * -----------------------------------------------------------------------
  */
 
@@ -188,6 +192,24 @@ const Icon = {
       {...p}
     >
       <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+    </svg>
+  ),
+  spinner: (p) => (
+    <svg viewBox="0 0 24 24" fill="none" {...p}>
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="3"
+      />
+      <path
+        d="M21 12a9 9 0 0 0-9-9"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
     </svg>
   ),
 };
@@ -358,6 +380,7 @@ export default function ProfileSettingPage() {
   const fileInputRef = useRef(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState(null);
+  const [avatarSuccess, setAvatarSuccess] = useState(false);
 
   // --- Info (tên) ---
   const [editingInfo, setEditingInfo] = useState(false);
@@ -447,11 +470,14 @@ export default function ProfileSettingPage() {
 
     setAvatarUploading(true);
     setAvatarError(null);
+    setAvatarSuccess(false);
     setAvatarFailed(false);
 
     try {
       const newAvatarUrl = await uploadAvatar(file);
       setProfile((prev) => ({ ...prev, avatarUrl: newAvatarUrl }));
+      setAvatarSuccess(true);
+      setTimeout(() => setAvatarSuccess(false), 3000);
     } catch (err) {
       setAvatarError(err.message ?? "아바타 업로드 실패");
     } finally {
@@ -623,7 +649,7 @@ export default function ProfileSettingPage() {
               type="button"
               onClick={handleAvatarClick}
               disabled={avatarUploading}
-              className="group relative h-16 w-16 shrink-0 disabled:opacity-70"
+              className="group relative h-16 w-16 shrink-0 disabled:cursor-wait"
               title="아바타 변경"
             >
               {user.avatarUrl && !avatarFailed ? (
@@ -638,11 +664,15 @@ export default function ProfileSettingPage() {
                   {initials}
                 </div>
               )}
-              <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+              <span
+                className={`absolute inset-0 grid place-items-center rounded-xl bg-black/50 transition-opacity ${
+                  avatarUploading
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100"
+                }`}
+              >
                 {avatarUploading ? (
-                  <span className="text-[10px] font-medium text-white">
-                    업로드 중...
-                  </span>
+                  <Icon.spinner className="h-6 w-6 animate-spin text-white" />
                 ) : (
                   <Icon.camera className="h-5 w-5 text-white" />
                 )}
@@ -664,6 +694,17 @@ export default function ProfileSettingPage() {
                     ? "불러오지 못함"
                     : fullName || "데이터 없음"}
               </p>
+              {avatarUploading && (
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#B7C4D9]">
+                  <Icon.spinner className="h-3 w-3 animate-spin" />
+                  아바타 업로드 중...
+                </p>
+              )}
+              {avatarSuccess && !avatarUploading && (
+                <p className="mt-1 text-xs text-[#9ED3BF]">
+                  아바타가 변경되었습니다
+                </p>
+              )}
               {avatarError && (
                 <p className="mt-1 text-xs text-[#F0A98F]">{avatarError}</p>
               )}
