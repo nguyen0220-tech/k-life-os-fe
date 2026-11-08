@@ -1,7 +1,6 @@
-// pages/WorkStartPage.jsx
+// pages/WorkingStartPage.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import AppShell from "../components/AppShell";
 import { Icon } from "../components/icons";
 import TimePicker from "../components/TimePicker";
 import {
@@ -16,6 +15,10 @@ import { fetchHolidays } from "../api/holidayApi";
  * WorkStartPage.jsx
  * -----------------------------------------------------------------------
  * "근무 시작" — JobsPage의 근무지 카드에서 진입하는 페이지.
+ *
+ * Page này render qua <Outlet /> của AppShell (layout route) nên KHÔNG
+ * bọc AppShell nữa — chỉ trả về <main>.
+ *
  * 상단: 근무지/메모/기본급/급여형태 등 핵심 정보
  * 더보기: 나머지 계약 정보 (false/null 항목은 숨김)
  *   - 주휴수당 대상(eligibleForWeeklyHolidayAllowance), 계약 근무 요일(contractualWorkingDays) 포함
@@ -449,7 +452,7 @@ export default function WorkStartPage() {
     return map;
   }, [workRecords]);
 
-  /** 이번 달 총 근무시간 / 총 급여 — 둘 다 서버 값(totalWorkTimeMinutes, totalSalary) 사용 */
+  /** 이번 달 총 근무시간 / 총 급여 — 둘 다 서버 값(totalWorkTimeMinutes, grossSalary) 사용 */
   const monthSummary = useMemo(() => {
     const totalMinutes = Number(
       contract?.thisMonthWorkRecords?.totalWorkTimeMinutes ?? 0,
@@ -598,577 +601,572 @@ export default function WorkStartPage() {
   }
 
   return (
-    <AppShell active="jobs">
-      <main className="min-w-0 flex-1">
-        {/* --- 상단 바 --- */}
-        <div className="mb-4 flex items-center gap-2">
-          <Link
-            to="/jobs"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-white/70"
-          >
-            <Icon.chevronLeft className="h-4 w-4" />
-          </Link>
-          <h1 className="font-serif text-lg text-[#1F2A44]">근무 시작</h1>
+    <main className="min-w-0 flex-1">
+      {/* --- 상단 바 --- */}
+      <div className="mb-4 flex items-center gap-2">
+        <Link
+          to="/jobs"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-white/70"
+        >
+          <Icon.chevronLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="font-serif text-lg text-[#1F2A44]">근무 시작</h1>
+      </div>
+
+      {isLoading && (
+        <div className="rounded-2xl border border-dashed border-[#E3DAC4] bg-white/50 px-4 py-10 text-center text-sm text-[#9A927C]">
+          불러오는 중...
         </div>
+      )}
 
-        {isLoading && (
-          <div className="rounded-2xl border border-dashed border-[#E3DAC4] bg-white/50 px-4 py-10 text-center text-sm text-[#9A927C]">
-            불러오는 중...
+      {error && !isLoading && (
+        <div className="flex items-start gap-2 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-4 text-sm text-[#A24A2C]">
+          <Icon.alert className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {!isLoading && !error && contract && (
+        <>
+          {/* --- 기본 정보 카드 --- */}
+          <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-gradient-to-br from-[#F3E4C4] to-[#EAD8AE] p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EFE8D5] text-[#8B8471]">
+                    <Icon.building className="h-4 w-4" />
+                  </span>
+                  <h2 className="font-serif text-xl text-[#1F2A44]">
+                    {contract.workingPlace}
+                  </h2>
+                </div>
+                {contract.note && (
+                  <p className="mt-2 flex items-start gap-1.5 text-sm text-[#5C5136]">
+                    <Icon.edit className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8B8471]" />
+                    <span>{contract.note}</span>
+                  </p>
+                )}
+              </div>
+              {payType && (
+                <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-[#5C5136]">
+                  <Icon.clock className="h-3 w-3" />
+                  {payType}
+                </span>
+              )}
+            </div>
+
+            <p className="mt-4 flex items-center gap-1.5 font-mono text-3xl font-bold tracking-tight text-[#1F2A44]">
+              <Icon.won className="h-6 w-6 text-[#8B8471]" />
+              {KRW.format(contract.baseWage)}
+            </p>
           </div>
-        )}
 
-        {error && !isLoading && (
-          <div className="flex items-start gap-2 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-4 text-sm text-[#A24A2C]">
-            <Icon.alert className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+          {/* --- 더보기 --- */}
+          {(extraFields.length > 0 || showNoWeeklyHolidayNotice) && (
+            <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3DAC4] bg-white/80">
+              <button
+                onClick={() => setShowMore((v) => !v)}
+                className="flex w-full items-center justify-between px-5 py-3.5 text-sm font-medium text-[#3C4557] hover:bg-white"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Icon.briefcase className="h-4 w-4 text-[#9A927C]" />
+                  계약 정보 더보기
+                </span>
+                <ChevronIcon
+                  dir={showMore ? "up" : "down"}
+                  className="h-4 w-4 text-[#9A927C]"
+                />
+              </button>
+              {showMore && (
+                <div className="border-t border-dashed border-[#E3DAC4] px-5 py-4">
+                  {extraFields.length > 0 && (
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                      {extraFields.map((f) => (
+                        <div
+                          key={f.label}
+                          className={f.wide ? "col-span-2" : undefined}
+                        >
+                          <dt className="text-xs text-[#9A927C]">{f.label}</dt>
+                          <dd className="mt-0.5 font-medium text-[#1F2A44]">
+                            {f.value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
 
-        {!isLoading && !error && contract && (
-          <>
-            {/* --- 기본 정보 카드 --- */}
-            <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-gradient-to-br from-[#F3E4C4] to-[#EAD8AE] p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EFE8D5] text-[#8B8471]">
-                      <Icon.building className="h-4 w-4" />
-                    </span>
-                    <h2 className="font-serif text-xl text-[#1F2A44]">
-                      {contract.workingPlace}
-                    </h2>
-                  </div>
-                  {contract.note && (
-                    <p className="mt-2 flex items-start gap-1.5 text-sm text-[#5C5136]">
-                      <Icon.edit className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8B8471]" />
-                      <span>{contract.note}</span>
+                  {/* 일급/월급 안내 */}
+                  {showNoWeeklyHolidayNotice && (
+                    <p
+                      className={`flex items-start gap-1.5 rounded-xl bg-[#FFF8E8] px-3 py-2 text-xs text-[#8A6D3B] ${
+                        extraFields.length > 0 ? "mt-4" : ""
+                      }`}
+                    >
+                      <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        일급/월급 설정 시 주휴수당이 별도로 계산되지 않습니다.
+                      </span>
                     </p>
                   )}
                 </div>
-                {payType && (
-                  <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-[#5C5136]">
-                    <Icon.clock className="h-3 w-3" />
-                    {payType}
-                  </span>
-                )}
+              )}
+            </div>
+          )}
+
+          {/* --- 달력 --- */}
+          <div className="mt-5 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => goToMonth(-1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-[#F3E4C4]"
+                  aria-label="이전 달"
+                >
+                  <Icon.chevronLeft className="h-4 w-4" />
+                </button>
+                <p className="flex items-center gap-1.5 font-serif text-xl text-[#1F2A44]">
+                  <Icon.calendar className="h-4.5 w-4.5 text-[#D89B4A]" />
+                  {viewDate.getFullYear()}년 {viewDate.getMonth() + 1}월
+                </p>
+                <button
+                  onClick={() => goToMonth(1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-[#F3E4C4]"
+                  aria-label="다음 달"
+                >
+                  <Icon.chevronRight className="h-4 w-4" />
+                </button>
               </div>
 
-              <p className="mt-4 flex items-center gap-1.5 font-mono text-3xl font-bold tracking-tight text-[#1F2A44]">
-                <Icon.won className="h-6 w-6 text-[#8B8471]" />
-                {KRW.format(contract.baseWage)}
-              </p>
+              {/* 이번 달 총 근무시간 / 총 급여 */}
+              <div className="rounded-xl bg-[#F5F1E6] px-3 py-2 text-right">
+                <p className="flex items-center justify-end gap-1 text-xs text-[#9A927C]">
+                  <Icon.clock className="h-3 w-3" />
+                  {minutesToLabel(monthSummary.totalMinutes)}
+                </p>
+                <p className="mt-0.5 flex items-center justify-end gap-1 font-mono text-sm font-bold text-[#1F2A44]">
+                  <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
+                  {KRW.format(monthSummary.totalWage)}원
+                </p>
+                <p className="mt-1 text-[10px] leading-tight text-[#B8AF97]">
+                  * 총 금액은 세전 금액이며,
+                  <br />총 근무시간은 근무+휴게+연장 시간을 포함합니다.
+                </p>
+              </div>
             </div>
 
-            {/* --- 더보기 --- */}
-            {(extraFields.length > 0 || showNoWeeklyHolidayNotice) && (
-              <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3DAC4] bg-white/80">
-                <button
-                  onClick={() => setShowMore((v) => !v)}
-                  className="flex w-full items-center justify-between px-5 py-3.5 text-sm font-medium text-[#3C4557] hover:bg-white"
+            <div className="mt-4 grid grid-cols-7 text-center text-xs text-[#9A927C]">
+              {CALENDAR_HEADER.map((d, i) => (
+                <div
+                  key={d}
+                  className={
+                    i === 6 ? "py-1.5 font-medium text-[#C1502E]" : "py-1.5"
+                  }
                 >
-                  <span className="flex items-center gap-1.5">
-                    <Icon.briefcase className="h-4 w-4 text-[#9A927C]" />
-                    계약 정보 더보기
-                  </span>
-                  <ChevronIcon
-                    dir={showMore ? "up" : "down"}
-                    className="h-4 w-4 text-[#9A927C]"
-                  />
-                </button>
-                {showMore && (
-                  <div className="border-t border-dashed border-[#E3DAC4] px-5 py-4">
-                    {extraFields.length > 0 && (
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                        {extraFields.map((f) => (
-                          <div
-                            key={f.label}
-                            className={f.wide ? "col-span-2" : undefined}
-                          >
-                            <dt className="text-xs text-[#9A927C]">
-                              {f.label}
-                            </dt>
-                            <dd className="mt-0.5 font-medium text-[#1F2A44]">
-                              {f.value}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-
-                    {/* 일급/월급 안내 */}
-                    {showNoWeeklyHolidayNotice && (
-                      <p
-                        className={`flex items-start gap-1.5 rounded-xl bg-[#FFF8E8] px-3 py-2 text-xs text-[#8A6D3B] ${
-                          extraFields.length > 0 ? "mt-4" : ""
-                        }`}
-                      >
-                        <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          일급/월급 설정 시 주휴수당이 별도로 계산되지 않습니다.
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* --- 달력 --- */}
-            <div className="mt-5 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => goToMonth(-1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-[#F3E4C4]"
-                    aria-label="이전 달"
-                  >
-                    <Icon.chevronLeft className="h-4 w-4" />
-                  </button>
-                  <p className="flex items-center gap-1.5 font-serif text-xl text-[#1F2A44]">
-                    <Icon.calendar className="h-4.5 w-4.5 text-[#D89B4A]" />
-                    {viewDate.getFullYear()}년 {viewDate.getMonth() + 1}월
-                  </p>
-                  <button
-                    onClick={() => goToMonth(1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C5136] hover:bg-[#F3E4C4]"
-                    aria-label="다음 달"
-                  >
-                    <Icon.chevronRight className="h-4 w-4" />
-                  </button>
+                  {d}
                 </div>
+              ))}
+            </div>
 
-                {/* 이번 달 총 근무시간 / 총 급여 */}
-                <div className="rounded-xl bg-[#F5F1E6] px-3 py-2 text-right">
-                  <p className="flex items-center justify-end gap-1 text-xs text-[#9A927C]">
-                    <Icon.clock className="h-3 w-3" />
-                    {minutesToLabel(monthSummary.totalMinutes)}
-                  </p>
-                  <p className="mt-0.5 flex items-center justify-end gap-1 font-mono text-sm font-bold text-[#1F2A44]">
-                    <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
-                    {KRW.format(monthSummary.totalWage)}원
-                  </p>
-                  <p className="mt-1 text-[10px] leading-tight text-[#B8AF97]">
-                    * 총 금액은 세전 금액이며,
-                    <br />총 근무시간은 근무+휴게+연장 시간을 포함합니다.
-                  </p>
-                </div>
-              </div>
+            <div className="grid grid-cols-7 gap-1 text-center text-sm">
+              {calendarCells.map((cellDate) => {
+                const inMonth = cellDate.getMonth() === viewDate.getMonth();
+                const isToday = isSameDay(cellDate, today);
+                const isSelected = isSameDay(cellDate, selectedDate);
+                const dateKey = toLocalDateString(cellDate);
+                const holidayName = holidayMap.get(dateKey);
+                const isHoliday = Boolean(holidayName);
+                const isSunday = cellDate.getDay() === 0;
+                const isRedDay = isHoliday || isSunday;
+                const dayRecords = recordsByDay.get(dateKey) ?? [];
+                const hasRecords = dayRecords.length > 0;
+                const dayTotals = dayRecords.reduce(
+                  (acc, r) => {
+                    acc.minutes += Number(r.totalMinutes) || 0;
+                    acc.wage += Number(r.wage) || 0;
+                    return acc;
+                  },
+                  { minutes: 0, wage: 0 },
+                );
 
-              <div className="mt-4 grid grid-cols-7 text-center text-xs text-[#9A927C]">
-                {CALENDAR_HEADER.map((d, i) => (
-                  <div
-                    key={d}
-                    className={
-                      i === 6 ? "py-1.5 font-medium text-[#C1502E]" : "py-1.5"
-                    }
+                return (
+                  <button
+                    key={cellDate.toISOString()}
+                    onClick={() => setSelectedDate(cellDate)}
+                    title={holidayName || undefined}
+                    className={[
+                      "flex h-[76px] flex-col items-center justify-start rounded-lg border py-1 transition-colors",
+                      isSelected
+                        ? "border-[#C1502E] bg-[#FBEAE3]"
+                        : "border-transparent hover:bg-[#F3E4C4]",
+                      !inMonth && "opacity-40",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                   >
-                    {d}
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 text-center text-sm">
-                {calendarCells.map((cellDate) => {
-                  const inMonth = cellDate.getMonth() === viewDate.getMonth();
-                  const isToday = isSameDay(cellDate, today);
-                  const isSelected = isSameDay(cellDate, selectedDate);
-                  const dateKey = toLocalDateString(cellDate);
-                  const holidayName = holidayMap.get(dateKey);
-                  const isHoliday = Boolean(holidayName);
-                  const isSunday = cellDate.getDay() === 0;
-                  const isRedDay = isHoliday || isSunday;
-                  const dayRecords = recordsByDay.get(dateKey) ?? [];
-                  const hasRecords = dayRecords.length > 0;
-                  const dayTotals = dayRecords.reduce(
-                    (acc, r) => {
-                      acc.minutes += Number(r.totalMinutes) || 0;
-                      acc.wage += Number(r.wage) || 0;
-                      return acc;
-                    },
-                    { minutes: 0, wage: 0 },
-                  );
-
-                  return (
-                    <button
-                      key={cellDate.toISOString()}
-                      onClick={() => setSelectedDate(cellDate)}
-                      title={holidayName || undefined}
+                    <span
                       className={[
-                        "flex h-[76px] flex-col items-center justify-start rounded-lg border py-1 transition-colors",
-                        isSelected
-                          ? "border-[#C1502E] bg-[#FBEAE3]"
-                          : "border-transparent hover:bg-[#F3E4C4]",
-                        !inMonth && "opacity-40",
+                        "flex h-6 w-6 items-center justify-center rounded-full text-xs",
+                        isRedDay
+                          ? "font-semibold text-[#C1502E]"
+                          : "text-[#3C4557]",
+                        isToday && "ring-1 ring-[#4E7C6E]",
                       ]
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      <span
-                        className={[
-                          "flex h-6 w-6 items-center justify-center rounded-full text-xs",
-                          isRedDay
-                            ? "font-semibold text-[#C1502E]"
-                            : "text-[#3C4557]",
-                          isToday && "ring-1 ring-[#4E7C6E]",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {cellDate.getDate()}
-                      </span>
-
-                      {hasRecords && (
-                        <div className="mt-1 flex w-full flex-col items-center gap-0.5">
-                          <span className="flex items-center gap-0.5 rounded bg-[#D89B4A] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-                            <Icon.clock className="h-2.5 w-2.5" />
-                            {minutesToHM(dayTotals.minutes)}
-                          </span>
-                          <span className="font-mono text-[10px] font-medium text-[#5C5136]">
-                            {KRW.format(dayTotals.wage)}
-                          </span>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* --- 공휴일 목록 (해당 달) --- */}
-              {holidays.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] pt-3 text-xs text-[#9A927C]">
-                  {holidays.map((h) => (
-                    <span key={h.date} className="flex items-center gap-1">
-                      <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
-                      {Number(h.date.split("-")[2])}일 · {h.dateName}
+                      {cellDate.getDate()}
                     </span>
-                  ))}
-                </div>
-              )}
 
-              {/* --- 선택한 날짜 헤더 --- */}
-              <div className="mt-5 flex items-center justify-between border-t border-dashed border-[#E3DAC4] pt-4">
-                <div className="flex items-center text-sm text-[#3C4557]">
-                  <Icon.calendar className="mr-1.5 h-4 w-4 text-[#9A927C]" />
-                  <span className="font-mono font-semibold text-[#1F2A44]">
-                    {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
-                  </span>{" "}
-                  ({WEEK_DAYS[selectedDate.getDay()]})
-                  {selectedHolidayName && (
-                    <span className="ml-2 rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
-                      {selectedHolidayName}
-                    </span>
-                  )}
-                  {hasSelectedRecords && (
-                    <span className="ml-2 flex items-center gap-1 font-medium text-[#5C5136]">
-                      <Icon.clock className="h-3.5 w-3.5" />
-                      {minutesToLabel(selectedDaySummary.totalMinutes)}
-                    </span>
-                  )}
-                </div>
+                    {hasRecords && (
+                      <div className="mt-1 flex w-full flex-col items-center gap-0.5">
+                        <span className="flex items-center gap-0.5 rounded bg-[#D89B4A] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                          <Icon.clock className="h-2.5 w-2.5" />
+                          {minutesToHM(dayTotals.minutes)}
+                        </span>
+                        <span className="font-mono text-[10px] font-medium text-[#5C5136]">
+                          {KRW.format(dayTotals.wage)}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-                {hasSelectedRecords ? (
-                  <span className="flex items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
-                    <Icon.won className="h-4 w-4 text-[#D89B4A]" />
-                    {KRW.format(selectedDaySummary.wage)}원
+            {/* --- 공휴일 목록 (해당 달) --- */}
+            {holidays.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] pt-3 text-xs text-[#9A927C]">
+                {holidays.map((h) => (
+                  <span key={h.date} className="flex items-center gap-1">
+                    <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
+                    {Number(h.date.split("-")[2])}일 · {h.dateName}
                   </span>
-                ) : (
-                  !showForm && (
-                    <button
-                      onClick={startCreate}
-                      className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
-                    >
-                      <Icon.play className="h-3 w-3" />
-                      근무 시간 입력
-                    </button>
-                  )
+                ))}
+              </div>
+            )}
+
+            {/* --- 선택한 날짜 헤더 --- */}
+            <div className="mt-5 flex items-center justify-between border-t border-dashed border-[#E3DAC4] pt-4">
+              <div className="flex items-center text-sm text-[#3C4557]">
+                <Icon.calendar className="mr-1.5 h-4 w-4 text-[#9A927C]" />
+                <span className="font-mono font-semibold text-[#1F2A44]">
+                  {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
+                </span>{" "}
+                ({WEEK_DAYS[selectedDate.getDay()]})
+                {selectedHolidayName && (
+                  <span className="ml-2 rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
+                    {selectedHolidayName}
+                  </span>
+                )}
+                {hasSelectedRecords && (
+                  <span className="ml-2 flex items-center gap-1 font-medium text-[#5C5136]">
+                    <Icon.clock className="h-3.5 w-3.5" />
+                    {minutesToLabel(selectedDaySummary.totalMinutes)}
+                  </span>
                 )}
               </div>
 
-              {/* --- 근무 기록 상세 (기록 있는 날짜) ---
-                  기록이 있는 날짜는 세부 항목을 나열하지 않고,
-                  시간/금액 요약 + 수정·삭제 버튼만 보여준다. */}
-              {hasSelectedRecords && (
-                <div className="mt-3 space-y-2">
-                  {selectedRecords.map((r, idx) => {
-                    const nextDay = crossesMidnight(r.startTime, r.endTime);
-                    const isBeingEdited = editingRecordId === r.id;
-                    const isBeingDeleted = deletingRecordId === r.id;
-
-                    return (
-                      <div
-                        key={r.id ?? idx}
-                        className={[
-                          "flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3",
-                          isBeingEdited
-                            ? "border-[#C1502E] ring-1 ring-[#C1502E]/30"
-                            : "border-[#E3DAC4]",
-                        ].join(" ")}
-                      >
-                        <div>
-                          <p className="flex items-center gap-1.5 text-sm text-[#3C4557]">
-                            <Icon.clock className="h-3.5 w-3.5 text-[#9A927C]" />
-                            {formatTimeKorean(r.startTime)} ~{" "}
-                            {nextDay && "익일 "}
-                            {formatTimeKorean(r.endTime)}
-                          </p>
-
-                          {(() => {
-                            const workMinutes = Number(r.normalMinutes) || 0;
-                            const breakMinutes =
-                              (Number(r.breakNormalMinutes) || 0) +
-                              (Number(r.breakNightMinutes) || 0);
-                            return (
-                              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9A927C]">
-                                <span>근무 {minutesToLabel(workMinutes)}</span>
-                                {breakMinutes > 0 && (
-                                  <span>
-                                    휴게 {formatTimeKorean(r.breakStartTime)} ~{" "}
-                                    {formatTimeKorean(r.breakEndTime)} (
-                                    {minutesToLabel(breakMinutes)})
-                                  </span>
-                                )}
-                                {r.overtimeMinutes > 0 && (
-                                  <span>
-                                    연장 {minutesToLabel(r.overtimeMinutes)}
-                                  </span>
-                                )}
-                                {r.nightMinutes > 0 && (
-                                  <span>
-                                    야간 {minutesToLabel(r.nightMinutes)}
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })()}
-
-                          {r.note && (
-                            <p className="mt-1 text-xs text-[#9A927C]">
-                              {r.note}
-                            </p>
-                          )}
-
-                          <p className="mt-1.5 flex items-center gap-1 font-mono text-sm font-semibold text-[#1F2A44]">
-                            <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
-                            {KRW.format(r.wage)}원
-                          </p>
-                        </div>
-
-                        {/* 수정 / 삭제 */}
-                        <div className="flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              isBeingEdited ? cancelForm() : startEdit(r)
-                            }
-                            disabled={isBeingDeleted}
-                            className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5C5136] hover:bg-[#F3E4C4] disabled:opacity-50"
-                          >
-                            <Icon.edit className="h-3.5 w-3.5" />
-                            {isBeingEdited ? "수정 취소" : "수정"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(r)}
-                            disabled={isBeingDeleted}
-                            className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#A24A2C] hover:bg-[#FBEAE3] disabled:opacity-50"
-                          >
-                            <Icon.trash className="h-3.5 w-3.5" />
-                            {isBeingDeleted ? "삭제 중..." : "삭제"}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {deleteError && (
-                    <p className="flex items-start gap-1.5 rounded-xl bg-[#FBEAE3] px-3 py-2 text-xs text-[#A24A2C]">
-                      <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{deleteError}</span>
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* --- 근무 기록 입력/수정 폼 --- */}
-              {showForm && (
-                <form
-                  onSubmit={handleSubmit}
-                  className="mt-4 space-y-4 border-t border-dashed border-[#E3DAC4] pt-4"
-                >
-                  <p className="flex items-center gap-1.5 text-sm font-medium text-[#3C4557]">
-                    {isEditing ? (
-                      <Icon.edit className="h-4 w-4 text-[#C1502E]" />
-                    ) : (
-                      <Icon.plus className="h-4 w-4 text-[#C1502E]" />
-                    )}
-                    {isEditing ? "근무 기록 수정" : "근무 기록 입력"}
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="text-xs text-[#9A927C]">
-                      <span className="flex items-center gap-1">
-                        <Icon.clock className="h-3 w-3" />
-                        출근 시간
-                      </span>
-                      <TimeField
-                        value={form.startTime}
-                        onClick={() => setPickerField("startTime")}
-                      />
-                    </label>
-
-                    <label className="text-xs text-[#9A927C]">
-                      <span className="flex items-center gap-1">
-                        <Icon.clock className="h-3 w-3" />
-                        퇴근 시간
-                      </span>
-                      <TimeField
-                        value={form.endTime}
-                        onClick={() => setPickerField("endTime")}
-                      />
-                    </label>
-
-                    {/* 근로시간 안내 */}
-                    <div className="col-span-2 flex items-start gap-1.5 rounded-xl bg-[#FFF8E8] px-3 py-2 text-xs text-[#8A6D3B]">
-                      <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        <span className="font-medium">근로시간 안내:</span> 1일
-                        소정근로시간은 8시간이며, 8시간을 초과하여 근무한 시간은
-                        연장근로시간으로 규정됩니다.
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* --- 휴게 시간 --- */}
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#9A927C]">휴게 시간</span>
-                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#5C5136]">
-                        <input
-                          type="checkbox"
-                          checked={form.noBreak}
-                          onChange={(e) => toggleNoBreak(e.target.checked)}
-                          className="h-3.5 w-3.5 rounded border-[#E3DAC4] text-[#C1502E] focus:ring-[#D89B4A]"
-                        />
-                        휴게시간 없음
-                      </label>
-                    </div>
-                    <div className="mt-1.5 grid grid-cols-2 gap-3">
-                      <TimeField
-                        spaced={false}
-                        disabled={form.noBreak}
-                        value={form.breakStartTime}
-                        onClick={() => setPickerField("breakStartTime")}
-                      />
-                      <TimeField
-                        spaced={false}
-                        disabled={form.noBreak}
-                        value={form.breakEndTime}
-                        onClick={() => setPickerField("breakEndTime")}
-                      />
-                    </div>
-                  </div>
-
-                  <label className="block text-xs text-[#9A927C]">
-                    연장 근무(분)
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      value={form.overtimeMinutes}
-                      onKeyDown={(e) => {
-                        if (
-                          !/[0-9]/.test(e.key) &&
-                          ![
-                            "Backspace",
-                            "Delete",
-                            "ArrowLeft",
-                            "ArrowRight",
-                            "Tab",
-                          ].includes(e.key)
-                        ) {
-                          e.preventDefault();
-                        }
-                      }}
-                      onChange={(e) =>
-                        updateForm(
-                          "overtimeMinutes",
-                          sanitizeDigits(e.target.value),
-                        )
-                      }
-                      className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
-                    />
-                  </label>
-
-                  <label className="block text-xs text-[#9A927C]">
-                    메모
-                    <textarea
-                      rows={2}
-                      placeholder="특이사항이 있다면 적어주세요"
-                      value={form.note}
-                      onChange={(e) => updateForm("note", e.target.value)}
-                      className="mt-1 w-full resize-none rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
-                    />
-                  </label>
-
-                  {formError && (
-                    <p className="flex items-start gap-1.5 rounded-xl bg-[#FBEAE3] px-3 py-2 text-xs text-[#A24A2C]">
-                      <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{formError}</span>
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={cancelForm}
-                      className="rounded-xl px-4 py-2 text-xs font-medium text-[#9A927C] hover:text-[#3C4557]"
-                    >
-                      취소
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSaving}
-                      className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                    >
-                      {!isSaving &&
-                        (isEditing ? (
-                          <Icon.edit className="h-3.5 w-3.5" />
-                        ) : (
-                          <Icon.check className="h-3.5 w-3.5" />
-                        ))}
-                      {isSaving
-                        ? isEditing
-                          ? "수정 중..."
-                          : "저장 중..."
-                        : isEditing
-                          ? "수정"
-                          : "저장"}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {savedMessage && !showForm && (
-                <p className="mt-4 flex items-center gap-1.5 rounded-xl border border-[#BFE0D6] bg-[#E7F0EC] px-3 py-2 text-xs font-medium text-[#4E7C6E]">
-                  <Icon.check className="h-3.5 w-3.5" />
-                  {savedMessage}
-                </p>
+              {hasSelectedRecords ? (
+                <span className="flex items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
+                  <Icon.won className="h-4 w-4 text-[#D89B4A]" />
+                  {KRW.format(selectedDaySummary.wage)}원
+                </span>
+              ) : (
+                !showForm && (
+                  <button
+                    onClick={startCreate}
+                    className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                  >
+                    <Icon.play className="h-3 w-3" />
+                    근무 시간 입력
+                  </button>
+                )
               )}
             </div>
-          </>
-        )}
 
-        {/* --- 출근/퇴근/휴게 시간 선택기 --- */}
-        <TimePicker
-          open={pickerField !== null}
-          value={pickerField ? form[pickerField] : undefined}
-          onConfirm={(v) => {
-            updateForm(pickerField, v);
-            setPickerField(null);
-          }}
-          onCancel={() => setPickerField(null)}
-        />
-      </main>
-    </AppShell>
+            {/* --- 근무 기록 상세 (기록 있는 날짜) ---
+                기록이 있는 날짜는 세부 항목을 나열하지 않고,
+                시간/금액 요약 + 수정·삭제 버튼만 보여준다. */}
+            {hasSelectedRecords && (
+              <div className="mt-3 space-y-2">
+                {selectedRecords.map((r, idx) => {
+                  const nextDay = crossesMidnight(r.startTime, r.endTime);
+                  const isBeingEdited = editingRecordId === r.id;
+                  const isBeingDeleted = deletingRecordId === r.id;
+
+                  return (
+                    <div
+                      key={r.id ?? idx}
+                      className={[
+                        "flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3",
+                        isBeingEdited
+                          ? "border-[#C1502E] ring-1 ring-[#C1502E]/30"
+                          : "border-[#E3DAC4]",
+                      ].join(" ")}
+                    >
+                      <div>
+                        <p className="flex items-center gap-1.5 text-sm text-[#3C4557]">
+                          <Icon.clock className="h-3.5 w-3.5 text-[#9A927C]" />
+                          {formatTimeKorean(r.startTime)} ~ {nextDay && "익일 "}
+                          {formatTimeKorean(r.endTime)}
+                        </p>
+
+                        {(() => {
+                          const workMinutes = Number(r.normalMinutes) || 0;
+                          const breakMinutes =
+                            (Number(r.breakNormalMinutes) || 0) +
+                            (Number(r.breakNightMinutes) || 0);
+                          return (
+                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9A927C]">
+                              <span>근무 {minutesToLabel(workMinutes)}</span>
+                              {breakMinutes > 0 && (
+                                <span>
+                                  휴게 {formatTimeKorean(r.breakStartTime)} ~{" "}
+                                  {formatTimeKorean(r.breakEndTime)} (
+                                  {minutesToLabel(breakMinutes)})
+                                </span>
+                              )}
+                              {r.overtimeMinutes > 0 && (
+                                <span>
+                                  연장 {minutesToLabel(r.overtimeMinutes)}
+                                </span>
+                              )}
+                              {r.nightMinutes > 0 && (
+                                <span>
+                                  야간 {minutesToLabel(r.nightMinutes)}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        {r.note && (
+                          <p className="mt-1 text-xs text-[#9A927C]">
+                            {r.note}
+                          </p>
+                        )}
+
+                        <p className="mt-1.5 flex items-center gap-1 font-mono text-sm font-semibold text-[#1F2A44]">
+                          <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
+                          {KRW.format(r.wage)}원
+                        </p>
+                      </div>
+
+                      {/* 수정 / 삭제 */}
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isBeingEdited ? cancelForm() : startEdit(r)
+                          }
+                          disabled={isBeingDeleted}
+                          className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5C5136] hover:bg-[#F3E4C4] disabled:opacity-50"
+                        >
+                          <Icon.edit className="h-3.5 w-3.5" />
+                          {isBeingEdited ? "수정 취소" : "수정"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r)}
+                          disabled={isBeingDeleted}
+                          className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#A24A2C] hover:bg-[#FBEAE3] disabled:opacity-50"
+                        >
+                          <Icon.trash className="h-3.5 w-3.5" />
+                          {isBeingDeleted ? "삭제 중..." : "삭제"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {deleteError && (
+                  <p className="flex items-start gap-1.5 rounded-xl bg-[#FBEAE3] px-3 py-2 text-xs text-[#A24A2C]">
+                    <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{deleteError}</span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* --- 근무 기록 입력/수정 폼 --- */}
+            {showForm && (
+              <form
+                onSubmit={handleSubmit}
+                className="mt-4 space-y-4 border-t border-dashed border-[#E3DAC4] pt-4"
+              >
+                <p className="flex items-center gap-1.5 text-sm font-medium text-[#3C4557]">
+                  {isEditing ? (
+                    <Icon.edit className="h-4 w-4 text-[#C1502E]" />
+                  ) : (
+                    <Icon.plus className="h-4 w-4 text-[#C1502E]" />
+                  )}
+                  {isEditing ? "근무 기록 수정" : "근무 기록 입력"}
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-[#9A927C]">
+                    <span className="flex items-center gap-1">
+                      <Icon.clock className="h-3 w-3" />
+                      출근 시간
+                    </span>
+                    <TimeField
+                      value={form.startTime}
+                      onClick={() => setPickerField("startTime")}
+                    />
+                  </label>
+
+                  <label className="text-xs text-[#9A927C]">
+                    <span className="flex items-center gap-1">
+                      <Icon.clock className="h-3 w-3" />
+                      퇴근 시간
+                    </span>
+                    <TimeField
+                      value={form.endTime}
+                      onClick={() => setPickerField("endTime")}
+                    />
+                  </label>
+
+                  {/* 근로시간 안내 */}
+                  <div className="col-span-2 flex items-start gap-1.5 rounded-xl bg-[#FFF8E8] px-3 py-2 text-xs text-[#8A6D3B]">
+                    <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      <span className="font-medium">근로시간 안내:</span> 1일
+                      소정근로시간은 8시간이며, 8시간을 초과하여 근무한 시간은
+                      연장근로시간으로 규정됩니다.
+                    </span>
+                  </div>
+                </div>
+
+                {/* --- 휴게 시간 --- */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-[#9A927C]">휴게 시간</span>
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-[#5C5136]">
+                      <input
+                        type="checkbox"
+                        checked={form.noBreak}
+                        onChange={(e) => toggleNoBreak(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-[#E3DAC4] text-[#C1502E] focus:ring-[#D89B4A]"
+                      />
+                      휴게시간 없음
+                    </label>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-3">
+                    <TimeField
+                      spaced={false}
+                      disabled={form.noBreak}
+                      value={form.breakStartTime}
+                      onClick={() => setPickerField("breakStartTime")}
+                    />
+                    <TimeField
+                      spaced={false}
+                      disabled={form.noBreak}
+                      value={form.breakEndTime}
+                      onClick={() => setPickerField("breakEndTime")}
+                    />
+                  </div>
+                </div>
+
+                <label className="block text-xs text-[#9A927C]">
+                  연장 근무(분)
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={form.overtimeMinutes}
+                    onKeyDown={(e) => {
+                      if (
+                        !/[0-9]/.test(e.key) &&
+                        ![
+                          "Backspace",
+                          "Delete",
+                          "ArrowLeft",
+                          "ArrowRight",
+                          "Tab",
+                        ].includes(e.key)
+                      ) {
+                        e.preventDefault();
+                      }
+                    }}
+                    onChange={(e) =>
+                      updateForm(
+                        "overtimeMinutes",
+                        sanitizeDigits(e.target.value),
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                  />
+                </label>
+
+                <label className="block text-xs text-[#9A927C]">
+                  메모
+                  <textarea
+                    rows={2}
+                    placeholder="특이사항이 있다면 적어주세요"
+                    value={form.note}
+                    onChange={(e) => updateForm("note", e.target.value)}
+                    className="mt-1 w-full resize-none rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                  />
+                </label>
+
+                {formError && (
+                  <p className="flex items-start gap-1.5 rounded-xl bg-[#FBEAE3] px-3 py-2 text-xs text-[#A24A2C]">
+                    <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{formError}</span>
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={cancelForm}
+                    className="rounded-xl px-4 py-2 text-xs font-medium text-[#9A927C] hover:text-[#3C4557]"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {!isSaving &&
+                      (isEditing ? (
+                        <Icon.edit className="h-3.5 w-3.5" />
+                      ) : (
+                        <Icon.check className="h-3.5 w-3.5" />
+                      ))}
+                    {isSaving
+                      ? isEditing
+                        ? "수정 중..."
+                        : "저장 중..."
+                      : isEditing
+                        ? "수정"
+                        : "저장"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {savedMessage && !showForm && (
+              <p className="mt-4 flex items-center gap-1.5 rounded-xl border border-[#BFE0D6] bg-[#E7F0EC] px-3 py-2 text-xs font-medium text-[#4E7C6E]">
+                <Icon.check className="h-3.5 w-3.5" />
+                {savedMessage}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* --- 출근/퇴근/휴게 시간 선택기 --- */}
+      <TimePicker
+        open={pickerField !== null}
+        value={pickerField ? form[pickerField] : undefined}
+        onConfirm={(v) => {
+          updateForm(pickerField, v);
+          setPickerField(null);
+        }}
+        onCancel={() => setPickerField(null)}
+      />
+    </main>
   );
 }

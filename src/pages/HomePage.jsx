@@ -1,50 +1,35 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchHomeProfile } from "../api/profileApi";
 import { fetchHolidays } from "../api/holidayApi";
 import { Icon } from "../components/icons";
 import WeeklyWorkHoursCard from "../components/WeeklyWorkHoursCard";
 import ExpiryMeter from "../components/ExpiryMeter";
-import StudentCard from "../components/StudentCard";
-import AppShell from "../components/AppShell";
 
 /**
  * HomePage.jsx
  * -----------------------------------------------------------------------
- * Bố cục dùng chung (Navbar + Sidebar) nằm trong AppShell.
- * HomePage chịu trách nhiệm cho phần nội dung riêng của trang "홈":
- *   - Sidebar trái (trên cùng): thẻ 학생증 — truyền vào AppShell qua prop `sidebarTop`
- *   - Center: Lịch/Memo
- *   - Right: Visa, giờ làm thêm, học vấn
- *
- * Font gợi ý (thêm vào tailwind.config.js / global css nếu muốn đúng ý đồ):
- *   - Heading: "Noto Serif KR", serif
- *   - Body:    "Pretendard", sans-serif
- *   - Mono:    "JetBrains Mono", monospace
+ * Page này được render qua <Outlet /> của AppShell (layout route), nên
+ * KHÔNG tự bọc AppShell nữa. Navbar + sidebar trái (avatar + menu) do
+ * AppShell lo. HomePage chỉ trả về:
+ *   - <main>  : Lịch/Memo (+ thông tin visa/giờ làm/học vấn ở < xl)
+ *   - <aside> : Visa, giờ làm thêm, học vấn (>= xl)
+ * Dùng Fragment để <main>/<aside> là con trực tiếp của container flex trong AppShell.
  *
  * HomePage tự gọi profileApi.fetchHomeProfile() (GraphQL) khi mount để lấy:
- *   firstName, lastName, visa, visaExpire, topikLevel, topikExpire, gpa, avatarUrl,
+ *   visa, visaExpire, topikLevel, topikExpire, gpa,
  *   weeklyWorkHours { allowedWorkMinutes, totalWorkMinutes, timeStatus }
- * (Schema không có field fullName sẵn -> tự ghép lastName+firstName ở dưới.)
- * (Navbar trong AppShell cũng tự fetch profile riêng cho tên/avatar hiển thị ở đó.)
  *
- * HomePage cũng gọi HOLIDAYS_QUERY (GraphQL) theo tháng đang xem để:
- *   - Tô đỏ ngày lễ trong lịch (và hiện tên ngày lễ khi hover / trong danh sách bên dưới lịch)
- *   - Chủ nhật cũng luôn được tô đỏ, không phụ thuộc vào danh sách ngày lễ
+ * HomePage cũng gọi fetchHolidays theo tháng đang xem để:
+ *   - Tô đỏ ngày lễ trong lịch (hiện tên ngày lễ khi hover / trong danh sách dưới lịch)
+ *   - Chủ nhật luôn được tô đỏ
  *
  * Lịch hiển thị theo thứ tự Thứ Hai -> Chủ Nhật (cột cuối = Chủ Nhật).
+ * Phần memo lịch vẫn là state cục bộ (chưa có API) — xem TODO bên dưới.
  *
- * Hiển thị dạng biểu đồ:
- *   - ExpiryMeter          : thanh thời gian còn lại của visa / TOPIK
- *   - WeeklyWorkHoursCard  : vòng tròn giờ làm thêm trong tuần (BE trả phút -> đổi sang giờ)
- *
- * Phần memo lịch vẫn là state cục bộ (chưa có API lịch/memo) — xem TODO bên dưới.
- * Theo yêu cầu: KHÔNG hiển thị password, email, phone, role, isBlocked, enabled, createdAt.
- *
- * RESPONSIVE (thông tin bên phải: 비자/근무시간/학업정보):
- *   - >= xl: hiển thị dạng cột sidebar cố định bên phải (như cũ).
- *   - < xl: cột phải bị ẩn (không đủ chỗ để xếp ngang với center), nội dung
- *     được render lại y hệt ngay DƯỚI phần lịch/memo trong luồng chính (`renderProfileInfo`),
- *     để không bị mất thông tin trên mobile/tablet.
+ * RESPONSIVE (thông tin bên phải):
+ *   - >= xl: cột sidebar phải cố định.
+ *   - < xl: cột phải ẩn, nội dung render lại DƯỚI phần lịch/memo (`renderProfileInfo`).
  * -----------------------------------------------------------------------
  */
 
@@ -156,8 +141,6 @@ export default function HomePage() {
   }, []);
 
   const user = profile ?? {};
-  // Schema không có fullName, chỉ có firstName/lastName -> tự ghép (kiểu Hàn: 성+이름, không cách).
-  const fullName = `${user.lastName ?? ""}${user.firstName ?? ""}`;
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
@@ -236,8 +219,8 @@ export default function HomePage() {
   const hasTopik = !isNoTopik(user.topikLevel);
 
   // ---------------------------------------------------------------------
-  // Khối thông tin 비자/근무시간/학업정보 — dùng chung cho cả bản desktop
-  // (sidebar phải, >= xl) và bản mobile (dưới lịch, < xl) để không lặp code 2 nơi.
+  // Khối thông tin 비자/근무시간/학업정보 — dùng chung cho bản desktop
+  // (sidebar phải, >= xl) và bản mobile (dưới lịch, < xl).
   // ---------------------------------------------------------------------
   function renderProfileInfo() {
     return (
@@ -315,31 +298,26 @@ export default function HomePage() {
           </div>
         </div>
 
-        <a
-          href="/profile-setting"
+        <Link
+          to="/profile-setting"
           className="block w-full rounded-2xl border border-dashed border-[#C9BE9E] px-4 py-3 text-center text-xs font-medium text-[#9A927C] hover:bg-white/60"
         >
           프로필 편집
-        </a>
+        </Link>
       </>
     );
   }
 
   return (
-    <AppShell
-      active="home"
-      sidebarTop={
-        <StudentCard
-          fullName={fullName}
-          avatarUrl={user.avatarUrl}
-          isLanguageVisa={isLanguageVisa}
-          isLoading={isLoadingProfile}
-          error={profileError}
-        />
-      }
-    >
+    <>
       {/* ============ CENTER: 개인 일정 / 메모 ============ */}
       <main className="min-w-0 flex-1">
+        {profileError && (
+          <div className="mb-4 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
+            {profileError}
+          </div>
+        )}
+
         <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
           {/* Calendar header */}
           <div className="mb-4 flex items-center justify-between">
@@ -499,8 +477,6 @@ export default function HomePage() {
         </div>
 
         {/* ============ MOBILE/TABLET (< xl): 학생 정보 dưới lịch ============ */}
-        {/* Cùng nội dung với <aside> bên dưới, chỉ khác chỗ hiển thị.
-            Ẩn lại khi >= xl vì lúc đó đã có ở sidebar phải rồi (tránh lặp). */}
         <div className="mt-5 space-y-4 xl:hidden">{renderProfileInfo()}</div>
       </main>
 
@@ -508,6 +484,6 @@ export default function HomePage() {
       <aside className="hidden w-80 shrink-0 xl:block">
         <div className="sticky top-24 space-y-4">{renderProfileInfo()}</div>
       </aside>
-    </AppShell>
+    </>
   );
 }

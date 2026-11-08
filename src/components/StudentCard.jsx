@@ -1,5 +1,5 @@
 //components/StudentCard.jsx
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 /**
  * StudentCard.jsx
@@ -13,13 +13,61 @@ import React, { useState } from "react";
  *   isLanguageVisa   : boolean  -> dải màu xanh ngọc (어학연수) hoặc cam (khác)
  *   isLoading        : boolean
  *   error            : string | null
+ *
+ * Upload avatar (AppShell truyền vào):
+ *   onAvatarChange(file) : gọi khi chọn ảnh. Không truyền -> avatar không bấm được.
+ *   isAvatarUploading    : đang upload (overlay + spinner luôn hiện)
+ *   avatarError          : chuỗi lỗi upload | null
+ *   avatarSuccess        : true -> hiện "아바타가 변경되었습니다"
  * -----------------------------------------------------------------------
  */
 
 function getInitials(fullName) {
   const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
+  // Tên Hàn ghép liền (không có khoảng trắng) -> chỉ lấy 1 chữ đầu, tránh lặp "김김"
+  if (parts.length === 1) return parts[0][0].toUpperCase();
   return (parts[0][0] + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
+}
+
+function CameraIcon(props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...props}
+    >
+      <path
+        d="M4 8h3l2-2h6l2 2h3v11H4V8Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="13" r="3.2" />
+    </svg>
+  );
+}
+
+function SpinnerIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" {...props}>
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="3"
+      />
+      <path
+        d="M21 12a9 9 0 0 0-9-9"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 export default function StudentCard({
@@ -28,8 +76,25 @@ export default function StudentCard({
   isLanguageVisa,
   isLoading,
   error,
+  onAvatarChange,
+  isAvatarUploading = false,
+  avatarError = null,
+  avatarSuccess = false,
 }) {
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const fileInputRef = useRef(null);
+  const canUpload = typeof onAvatarChange === "function";
+
+  // Ảnh mới -> thử load lại
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
+  function handleFileChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // cho phép chọn lại cùng 1 file lần sau
+    if (file && canUpload) onAvatarChange(file);
+  }
 
   return (
     <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-[#1F2A44] text-[#F7F3EA] shadow-sm">
@@ -42,20 +107,73 @@ export default function StudentCard({
         )}
       </div>
 
-      <div className="flex justify-center px-4 pb-4 pt-3">
+      <div className="flex flex-col items-center px-4 pb-4 pt-3">
         {isLoading ? (
           <div className="h-20 w-20 animate-pulse rounded-xl bg-[#2C3A5C] motion-reduce:animate-none" />
-        ) : avatarUrl && !avatarFailed ? (
-          <img
-            src={avatarUrl}
-            alt={fullName ?? "avatar"}
-            className="h-20 w-20 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
-            onError={() => setAvatarFailed(true)}
-          />
         ) : (
-          <div className="grid h-20 w-20 place-items-center rounded-xl bg-[#6E9C8F] font-serif text-2xl text-white">
-            {getInitials(fullName)}
-          </div>
+          <button
+            type="button"
+            onClick={() => canUpload && fileInputRef.current?.click()}
+            disabled={!canUpload || isAvatarUploading}
+            title={canUpload ? "아바타 변경" : undefined}
+            className={`group relative h-20 w-20 ${
+              canUpload ? "cursor-pointer" : "cursor-default"
+            } disabled:cursor-wait`}
+          >
+            {avatarUrl && !avatarFailed ? (
+              <img
+                src={avatarUrl}
+                alt={fullName ?? "avatar"}
+                className="h-20 w-20 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
+                onError={() => setAvatarFailed(true)}
+              />
+            ) : (
+              <div className="grid h-20 w-20 place-items-center rounded-xl bg-[#6E9C8F] font-serif text-2xl text-white">
+                {getInitials(fullName)}
+              </div>
+            )}
+
+            {(canUpload || isAvatarUploading) && (
+              <span
+                className={`absolute inset-0 grid place-items-center rounded-xl bg-black/50 transition-opacity ${
+                  isAvatarUploading
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100"
+                }`}
+              >
+                {isAvatarUploading ? (
+                  <SpinnerIcon className="h-6 w-6 animate-spin text-white motion-reduce:animate-none" />
+                ) : (
+                  <CameraIcon className="h-5 w-5 text-white" />
+                )}
+              </span>
+            )}
+          </button>
+        )}
+
+        {canUpload && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+        )}
+
+        {isAvatarUploading && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#B7C4D9]">
+            <SpinnerIcon className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+            업로드 중...
+          </p>
+        )}
+        {avatarSuccess && !isAvatarUploading && (
+          <p className="mt-2 text-xs text-[#9ED3BF]">아바타가 변경되었습니다</p>
+        )}
+        {avatarError && (
+          <p className="mt-2 text-center text-xs text-[#F0A98F]">
+            {avatarError}
+          </p>
         )}
       </div>
 

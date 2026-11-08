@@ -1,5 +1,6 @@
 // src/App.jsx
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import AppShell from "./components/AppShell";
 import IntroPage from "./pages/IntroPage";
 import AuthPage from "./pages/AuthPage";
 import PageForAdmin from "./pages/PageForAdmin";
@@ -18,21 +19,26 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* ---------- Các page KHÔNG có shell (chưa đăng nhập / admin) ---------- */}
         <Route path="/" element={<IntroPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/admin" element={<PageForAdmin />} />
-
         <Route
           path="/account-verification"
           element={<AccountVerificationPage />}
         />
         <Route path="/find-account" element={<FindAccountPage />} />
-        <Route path="/home" element={<HomePage />} />
-        <Route path="/profile-setting" element={<ProfileSettingPage />} />
-        <Route path="/jobs" element={<JobsPage />} />
-        <Route path="/jobs/new" element={<NewWorkplacePage />} />
-        <Route path="/jobs/:id/start" element={<WorkingStartPage />} />
-        <Route path="/jobs/all" element={<AllWorksPage />} />
+
+        {/* ---------- Các page CÓ shell: navbar + avatar + menu bên trái ----------
+            Thêm page mới vào trong nhóm này là tự có shell. */}
+        <Route element={<AppShell />}>
+          <Route path="/home" element={<HomePage />} />
+          <Route path="/profile-setting" element={<ProfileSettingPage />} />
+          <Route path="/jobs" element={<JobsPage />} />
+          <Route path="/jobs/new" element={<NewWorkplacePage />} />
+          <Route path="/jobs/:id/start" element={<WorkingStartPage />} />
+          <Route path="/jobs/all" element={<AllWorksPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );

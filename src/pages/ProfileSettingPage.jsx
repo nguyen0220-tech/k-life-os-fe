@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import {
   fetchProfileSettings,
-  uploadAvatar,
   updateInfo,
   updateVisa,
   updateStudy,
@@ -14,31 +14,28 @@ import {
  * Trang cài đặt / xem hồ sơ học viên — điều hướng tới từ HomePage
  * (link "프로필 편집" -> /profile-setting).
  *
- * CẬP NHẬT: đã nối 4 API chỉnh sửa theo từng nhóm
- *   - POST  /profile/avatar (multipart)
+ * Page này render qua <Outlet /> của AppShell (layout route) nên:
+ *   - KHÔNG tự dựng navbar / min-h-screen / nền riêng nữa (AppShell lo).
+ *   - Chỉ trả về <main>. Có nút quay lại /home ở đầu trang.
+ *   - Sau khi đổi avatar / tên / visa thành công, gọi refreshProfile()
+ *     (lấy từ useOutletContext) để thẻ avatar + navbar của AppShell cập nhật theo.
+ *
+ * API chỉnh sửa theo từng nhóm:
+ *   (Upload avatar đã chuyển sang AppShell: bấm vào ảnh ở thẻ 학생증)
  *   - PATCH /profile/info   (firstName, lastName)
  *   - PATCH /profile/visa   (visa, visaExpire)
  *   - PATCH /profile/study  (topikLevel, topikExpire, gpa)
+ *   - POST  /profile/password
  *
  * Mỗi khối có nút "수정" riêng, bấm vào sẽ chuyển sang form chỉnh sửa
  * chỉ cho khối đó, lưu xong tự refetch lại profile (trừ avatar, cập nhật
  * ngay từ response vì API trả thẳng URL mới).
  *
  * Dùng fetchProfileSettings() (PROFILE_SETTING_QUERY) thay vì query chung
- * với HomePage — trang này không hiển thị weeklyWorkHours nên không cần
- * tải field đó, nhưng cần thêm academicYear/certifiedUniversity/firstName/
- * lastName mà HomePage không dùng tới.
+ * với HomePage — cần thêm academicYear/certifiedUniversity/firstName/lastName.
  *
  * Theo đúng yêu cầu bảo mật: KHÔNG hiển thị password, email, phone, role,
  * isBlocked, enabled, createdAt tại đây.
- *
- * CẬP NHẬT MỚI: thêm nút "비밀번호 변경" ngay trên khối "기본 정보",
- * bấm vào mở modal đổi mật khẩu (oldPassword/newPassword/confirmPassword)
- * -> POST /profile/password.
- *
- * CẬP NHẬT MỚI NHẤT: khi upload avatar có overlay + spinner luôn hiển thị
- * (không phụ thuộc hover), dòng trạng thái "업로드 중..." và thông báo
- * thành công "아바타가 변경되었습니다".
  * -----------------------------------------------------------------------
  */
 
@@ -155,22 +152,6 @@ const Icon = {
       />
     </svg>
   ),
-  camera: (p) => (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      {...p}
-    >
-      <path
-        d="M4 8h3l2-2h6l2 2h3v11H4V8Z"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="13" r="3.2" />
-    </svg>
-  ),
   lock: (p) => (
     <svg
       viewBox="0 0 24 24"
@@ -192,24 +173,6 @@ const Icon = {
       {...p}
     >
       <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-    </svg>
-  ),
-  spinner: (p) => (
-    <svg viewBox="0 0 24 24" fill="none" {...p}>
-      <circle
-        cx="12"
-        cy="12"
-        r="9"
-        stroke="currentColor"
-        strokeOpacity="0.25"
-        strokeWidth="3"
-      />
-      <path
-        d="M21 12a9 9 0 0 0-9-9"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
     </svg>
   ),
 };
@@ -266,7 +229,7 @@ function PasswordChangeModal({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
       onClick={onClose}
     >
       <div
@@ -371,16 +334,13 @@ function PasswordChangeModal({
 }
 
 export default function ProfileSettingPage() {
+  // Lấy từ <Outlet context> của AppShell: gọi lại để avatar/tên ở shell cập nhật
+  const outletContext = useOutletContext();
+  const refreshShellProfile = outletContext?.refreshProfile;
+
   const [profile, setProfile] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [avatarFailed, setAvatarFailed] = useState(false);
-
-  // --- Avatar upload ---
-  const fileInputRef = useRef(null);
-  const [avatarUploading, setAvatarUploading] = useState(false);
-  const [avatarError, setAvatarError] = useState(null);
-  const [avatarSuccess, setAvatarSuccess] = useState(false);
 
   // --- Info (tên) ---
   const [editingInfo, setEditingInfo] = useState(false);
@@ -451,39 +411,9 @@ export default function ProfileSettingPage() {
 
   const user = profile ?? {};
   const fullName = getFullName(user);
-  const initials = fullName
-    ? ((user.lastName?.[0] ?? "") + (user.firstName?.[0] ?? "")).toUpperCase()
-    : "?";
 
   const visaDday = daysUntil(user.visaExpire);
   const topikDday = daysUntil(user.topikExpire);
-
-  // ---------------- Avatar ----------------
-  function handleAvatarClick() {
-    fileInputRef.current?.click();
-  }
-
-  async function handleAvatarChange(e) {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // cho phép chọn lại cùng 1 file lần sau
-    if (!file) return;
-
-    setAvatarUploading(true);
-    setAvatarError(null);
-    setAvatarSuccess(false);
-    setAvatarFailed(false);
-
-    try {
-      const newAvatarUrl = await uploadAvatar(file);
-      setProfile((prev) => ({ ...prev, avatarUrl: newAvatarUrl }));
-      setAvatarSuccess(true);
-      setTimeout(() => setAvatarSuccess(false), 3000);
-    } catch (err) {
-      setAvatarError(err.message ?? "아바타 업로드 실패");
-    } finally {
-      setAvatarUploading(false);
-    }
-  }
 
   // ---------------- Info ----------------
   function startEditInfo() {
@@ -498,6 +428,7 @@ export default function ProfileSettingPage() {
     try {
       await updateInfo(infoForm);
       await loadProfile();
+      refreshShellProfile?.(); // tên hiển thị ở AppShell đổi theo
       setEditingInfo(false);
     } catch (err) {
       setInfoError(err.message ?? "이름 수정 실패");
@@ -519,6 +450,7 @@ export default function ProfileSettingPage() {
     try {
       await updateVisa(visaForm);
       await loadProfile();
+      refreshShellProfile?.(); // huy hiệu 어학연수 비자 ở thẻ avatar có thể đổi
       setEditingVisa(false);
     } catch (err) {
       setVisaError(err.message ?? "비자 정보 수정 실패");
@@ -608,411 +540,340 @@ export default function ProfileSettingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F3EA] text-[#212A3B] font-sans">
-      {/* ---------------- NAVBAR ---------------- */}
-      <header className="sticky top-0 z-20 border-b border-[#E3DAC4] bg-[#F7F3EA]/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[720px] items-center gap-3 px-5">
-          <a
-            href="/home"
-            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white"
-          >
-            <Icon.arrowLeft className="h-4.5 w-4.5" />
-          </a>
-
-          <h1 className="font-serif text-lg tracking-tight text-[#1F2A44]">
-            Home
-          </h1>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-[720px] px-5 py-8">
-        {loadError && (
-          <div className="mb-5 rounded-2xl border border-[#E7B8A6] bg-[#FBEEE8] px-5 py-3 text-sm text-[#C1502E]">
-            {loadError}
-          </div>
-        )}
-
-        {passwordSuccess && (
-          <div className="mb-5 rounded-2xl border border-[#BFDBCF] bg-[#EAF5EF] px-5 py-3 text-sm text-[#3E7A5D]">
-            {passwordSuccess}
-          </div>
-        )}
-
-        {/* --- Student card + avatar upload --- */}
-        <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-[#1F2A44] text-[#F7F3EA] shadow-sm">
-          <div className="px-5 pt-4 text-[11px] font-mono uppercase tracking-widest text-[#B7C4D9]">
-            학생증
+    <>
+      <main className="min-w-0 flex-1 pb-10">
+        <div className="mx-auto max-w-[720px]">
+          {/* --- Tiêu đề + nút quay lại Home (navbar do AppShell lo) --- */}
+          <div className="mb-5 flex items-center gap-3">
+            <Link
+              to="/home"
+              aria-label="홈으로 돌아가기"
+              className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white"
+            >
+              <Icon.arrowLeft className="h-4.5 w-4.5" />
+            </Link>
+            <h1 className="font-serif text-lg tracking-tight text-[#1F2A44]">
+              프로필 설정
+            </h1>
           </div>
 
-          <div className="flex items-center gap-4 px-5 pb-4 pt-3">
+          {loadError && (
+            <div className="mb-5 rounded-2xl border border-[#E7B8A6] bg-[#FBEEE8] px-5 py-3 text-sm text-[#C1502E]">
+              {loadError}
+            </div>
+          )}
+
+          {passwordSuccess && (
+            <div className="mb-5 rounded-2xl border border-[#BFDBCF] bg-[#EAF5EF] px-5 py-3 text-sm text-[#3E7A5D]">
+              {passwordSuccess}
+            </div>
+          )}
+
+          {/* --- Nút đổi mật khẩu — ngay trên khối 기본 정보 --- */}
+          <div className="flex justify-end">
             <button
               type="button"
-              onClick={handleAvatarClick}
-              disabled={avatarUploading}
-              className="group relative h-16 w-16 shrink-0 disabled:cursor-wait"
-              title="아바타 변경"
+              onClick={openPasswordModal}
+              className="flex items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white/80 px-4 py-2 text-xs font-medium text-[#1F2A44] hover:bg-white"
             >
-              {user.avatarUrl && !avatarFailed ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={fullName || "avatar"}
-                  className="h-16 w-16 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
-                  onError={() => setAvatarFailed(true)}
-                />
-              ) : (
-                <div className="grid h-16 w-16 place-items-center rounded-xl bg-[#6E9C8F] font-serif text-xl text-white">
-                  {initials}
-                </div>
-              )}
-              <span
-                className={`absolute inset-0 grid place-items-center rounded-xl bg-black/50 transition-opacity ${
-                  avatarUploading
-                    ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100"
-                }`}
-              >
-                {avatarUploading ? (
-                  <Icon.spinner className="h-6 w-6 animate-spin text-white" />
-                ) : (
-                  <Icon.camera className="h-5 w-5 text-white" />
-                )}
-              </span>
+              <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
             </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleAvatarChange}
-            />
+          </div>
 
-            <div className="min-w-0">
-              <p className="truncate font-serif text-lg leading-tight">
-                {isLoading
-                  ? "불러오는 중..."
-                  : loadError
-                    ? "불러오지 못함"
-                    : fullName || "데이터 없음"}
+          {/* --- Info (이름) --- */}
+          <div className="mt-2 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+                기본 정보
+              </h4>
+              <EditControls
+                editing={editingInfo}
+                saving={infoSaving}
+                onEdit={startEditInfo}
+                onSave={saveInfo}
+                onCancel={() => setEditingInfo(false)}
+              />
+            </div>
+
+            {infoError && (
+              <p className="mb-2 text-xs text-[#C1502E]">{infoError}</p>
+            )}
+
+            {editingInfo ? (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-[#8B8471]">
+                  성 (Last name)
+                  <input
+                    type="text"
+                    value={infoForm.lastName}
+                    onChange={(e) =>
+                      setInfoForm((f) => ({ ...f, lastName: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  />
+                </label>
+                <label className="text-xs text-[#8B8471]">
+                  이름 (First name)
+                  <input
+                    type="text"
+                    value={infoForm.firstName}
+                    onChange={(e) =>
+                      setInfoForm((f) => ({ ...f, firstName: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  />
+                </label>
+              </div>
+            ) : (
+              <p className="font-serif text-base text-[#1F2A44]">
+                {fullName || "데이터 없음"}
               </p>
-              {avatarUploading && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#B7C4D9]">
-                  <Icon.spinner className="h-3 w-3 animate-spin" />
-                  아바타 업로드 중...
-                </p>
-              )}
-              {avatarSuccess && !avatarUploading && (
-                <p className="mt-1 text-xs text-[#9ED3BF]">
-                  아바타가 변경되었습니다
-                </p>
-              )}
-              {avatarError && (
-                <p className="mt-1 text-xs text-[#F0A98F]">{avatarError}</p>
-              )}
-            </div>
+            )}
           </div>
 
-          <div className="h-1.5 w-full bg-[#6E9C8F]" />
-        </div>
-
-        {/* --- Nút đổi mật khẩu — ngay trên khối 기본 정보 --- */}
-        <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            onClick={openPasswordModal}
-            className="flex items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white/80 px-4 py-2 text-xs font-medium text-[#1F2A44] hover:bg-white"
-          >
-            <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
-          </button>
-        </div>
-
-        {/* --- Info (이름) --- */}
-        <div className="mt-2 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
-              기본 정보
-            </h4>
-            <EditControls
-              editing={editingInfo}
-              saving={infoSaving}
-              onEdit={startEditInfo}
-              onSave={saveInfo}
-              onCancel={() => setEditingInfo(false)}
-            />
-          </div>
-
-          {infoError && (
-            <p className="mb-2 text-xs text-[#C1502E]">{infoError}</p>
-          )}
-
-          {editingInfo ? (
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-[#8B8471]">
-                성 (Last name)
-                <input
-                  type="text"
-                  value={infoForm.lastName}
-                  onChange={(e) =>
-                    setInfoForm((f) => ({ ...f, lastName: e.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
-                />
-              </label>
-              <label className="text-xs text-[#8B8471]">
-                이름 (First name)
-                <input
-                  type="text"
-                  value={infoForm.firstName}
-                  onChange={(e) =>
-                    setInfoForm((f) => ({ ...f, firstName: e.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
-                />
-              </label>
-            </div>
-          ) : (
-            <p className="font-serif text-base text-[#1F2A44]">
-              {fullName || "데이터 없음"}
-            </p>
-          )}
-        </div>
-
-        {/* --- Visa info --- */}
-        <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Icon.visa className="h-4 w-4 text-[#6E9C8F]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
-                비자 정보
-              </h4>
-            </div>
-            <EditControls
-              editing={editingVisa}
-              saving={visaSaving}
-              onEdit={startEditVisa}
-              onSave={saveVisa}
-              onCancel={() => setEditingVisa(false)}
-            />
-          </div>
-
-          {visaError && (
-            <p className="mb-2 text-xs text-[#C1502E]">{visaError}</p>
-          )}
-
-          {editingVisa ? (
-            <div className="space-y-3">
-              <select
-                value={visaForm.visa}
-                onChange={(e) =>
-                  setVisaForm((f) => ({ ...f, visa: e.target.value }))
-                }
-                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
-              >
-                <option value="">비자 종류 선택</option>
-                {Object.entries(VISA_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="date"
-                value={visaForm.visaExpire ?? ""}
-                onChange={(e) =>
-                  setVisaForm((f) => ({ ...f, visaExpire: e.target.value }))
-                }
-                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+          {/* --- Visa info --- */}
+          <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Icon.visa className="h-4 w-4 text-[#6E9C8F]" />
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+                  비자 정보
+                </h4>
+              </div>
+              <EditControls
+                editing={editingVisa}
+                saving={visaSaving}
+                onEdit={startEditVisa}
+                onSave={saveVisa}
+                onCancel={() => setEditingVisa(false)}
               />
             </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="font-serif text-base text-[#1F2A44]">
-                  {isLoading
-                    ? "불러오는 중..."
-                    : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
-                </span>
-              </div>
 
-              <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
-                <span className="text-xs text-[#8B8471]">비자 만료일</span>
-                <span className="font-mono text-sm text-[#212A3B]">
-                  {user.visaExpire ?? "—"}
-                </span>
-              </div>
+            {visaError && (
+              <p className="mb-2 text-xs text-[#C1502E]">{visaError}</p>
+            )}
 
-              {visaDday !== null && (
-                <p
-                  className={`mt-2 text-right text-xs font-medium ${
-                    visaDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
-                  }`}
+            {editingVisa ? (
+              <div className="space-y-3">
+                <select
+                  value={visaForm.visa}
+                  onChange={(e) =>
+                    setVisaForm((f) => ({ ...f, visa: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
                 >
-                  {visaDday >= 0
-                    ? `${visaDday}일 남음`
-                    : `${Math.abs(visaDday)}일 지남 (만료)`}
-                </p>
-              )}
-            </>
-          )}
-        </div>
+                  <option value="">비자 종류 선택</option>
+                  {Object.entries(VISA_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={visaForm.visaExpire ?? ""}
+                  onChange={(e) =>
+                    setVisaForm((f) => ({ ...f, visaExpire: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="font-serif text-base text-[#1F2A44]">
+                    {isLoading
+                      ? "불러오는 중..."
+                      : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
+                  </span>
+                </div>
 
-        {/* --- TOPIK & GPA info --- */}
-        <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Icon.chart className="h-4 w-4 text-[#6E9C8F]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
-                학업 정보
-              </h4>
-            </div>
-            <EditControls
-              editing={editingStudy}
-              saving={studySaving}
-              onEdit={startEditStudy}
-              onSave={saveStudy}
-              onCancel={() => setEditingStudy(false)}
-            />
+                <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
+                  <span className="text-xs text-[#8B8471]">비자 만료일</span>
+                  <span className="font-mono text-sm text-[#212A3B]">
+                    {user.visaExpire ?? "—"}
+                  </span>
+                </div>
+
+                {visaDday !== null && (
+                  <p
+                    className={`mt-2 text-right text-xs font-medium ${
+                      visaDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
+                    }`}
+                  >
+                    {visaDday >= 0
+                      ? `${visaDday}일 남음`
+                      : `${Math.abs(visaDday)}일 지남 (만료)`}
+                  </p>
+                )}
+              </>
+            )}
           </div>
 
-          {studyError && (
-            <p className="mb-2 text-xs text-[#C1502E]">{studyError}</p>
-          )}
-
-          {editingStudy ? (
-            <div className="space-y-3">
-              <select
-                value={studyForm.topikLevel}
-                onChange={(e) => handleStudyTopikLevelChange(e.target.value)}
-                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
-              >
-                <option value="">TOPIK 등급 선택</option>
-                {Object.entries(TOPIK_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="date"
-                value={studyForm.topikExpire ?? ""}
-                onChange={(e) =>
-                  setStudyForm((f) => ({ ...f, topikExpire: e.target.value }))
-                }
-                disabled={isTopikUnknown}
-                className={`w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B] ${
-                  isTopikUnknown
-                    ? "cursor-not-allowed bg-[#EDE7D6] text-[#9A927C]"
-                    : ""
-                }`}
+          {/* --- TOPIK & GPA info --- */}
+          <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Icon.chart className="h-4 w-4 text-[#6E9C8F]" />
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+                  학업 정보
+                </h4>
+              </div>
+              <EditControls
+                editing={editingStudy}
+                saving={studySaving}
+                onEdit={startEditStudy}
+                onSave={saveStudy}
+                onCancel={() => setEditingStudy(false)}
               />
-              {isTopikUnknown && (
-                <p className="text-xs text-[#9A927C]">
-                  TOPIK 등급이 없음인 경우 만료일을 입력할 수 없습니다
-                </p>
-              )}
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                max="4.5"
-                placeholder="GPA"
-                value={studyForm.gpa}
-                onChange={(e) =>
-                  setStudyForm((f) => ({ ...f, gpa: e.target.value }))
-                }
-                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
-              />
+            </div>
 
-              <select
-                value={studyForm.academicYear}
-                onChange={(e) =>
-                  setStudyForm((f) => ({ ...f, academicYear: e.target.value }))
-                }
-                className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
-              >
-                <option value="">학년 선택</option>
-                {Object.entries(ACADEMIC_YEAR_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+            {studyError && (
+              <p className="mb-2 text-xs text-[#C1502E]">{studyError}</p>
+            )}
 
-              <label className="flex items-center gap-2 text-sm text-[#3C4557] px-1">
+            {editingStudy ? (
+              <div className="space-y-3">
+                <select
+                  value={studyForm.topikLevel}
+                  onChange={(e) => handleStudyTopikLevelChange(e.target.value)}
+                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                >
+                  <option value="">TOPIK 등급 선택</option>
+                  {Object.entries(TOPIK_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
                 <input
-                  type="checkbox"
-                  checked={studyForm.certifiedUniversity}
+                  type="date"
+                  value={studyForm.topikExpire ?? ""}
+                  onChange={(e) =>
+                    setStudyForm((f) => ({ ...f, topikExpire: e.target.value }))
+                  }
+                  disabled={isTopikUnknown}
+                  className={`w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B] ${
+                    isTopikUnknown
+                      ? "cursor-not-allowed bg-[#EDE7D6] text-[#9A927C]"
+                      : ""
+                  }`}
+                />
+                {isTopikUnknown && (
+                  <p className="text-xs text-[#9A927C]">
+                    TOPIK 등급이 없음인 경우 만료일을 입력할 수 없습니다
+                  </p>
+                )}
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="4.5"
+                  placeholder="GPA"
+                  value={studyForm.gpa}
+                  onChange={(e) =>
+                    setStudyForm((f) => ({ ...f, gpa: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                />
+
+                <select
+                  value={studyForm.academicYear}
                   onChange={(e) =>
                     setStudyForm((f) => ({
                       ...f,
-                      certifiedUniversity: e.target.checked,
+                      academicYear: e.target.value,
                     }))
                   }
-                  className="h-4 w-4 rounded border-[#E3DAC4] accent-[#1F2A44]"
-                />
-                재학 중인 대학이 인증된 대학입니다
-              </label>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
-                <span className="font-serif text-sm text-[#1F2A44]">
-                  {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
-                </span>
-              </div>
+                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                >
+                  <option value="">학년 선택</option>
+                  {Object.entries(ACADEMIC_YEAR_LABELS).map(
+                    ([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ),
+                  )}
+                </select>
 
-              {user.topikExpire && (
-                <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
-                  <span className="text-xs text-[#8B8471]">자격 만료일</span>
-                  <span className="font-mono text-sm text-[#212A3B]">
-                    {user.topikExpire}
+                <label className="flex items-center gap-2 px-1 text-sm text-[#3C4557]">
+                  <input
+                    type="checkbox"
+                    checked={studyForm.certifiedUniversity}
+                    onChange={(e) =>
+                      setStudyForm((f) => ({
+                        ...f,
+                        certifiedUniversity: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 rounded border-[#E3DAC4] accent-[#1F2A44]"
+                  />
+                  재학 중인 대학이 인증된 대학입니다
+                </label>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
+                  <span className="font-serif text-sm text-[#1F2A44]">
+                    {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
                   </span>
                 </div>
-              )}
-              {topikDday !== null && (
-                <p
-                  className={`mt-2 text-right text-xs font-medium ${
-                    topikDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
-                  }`}
-                >
-                  {topikDday >= 0
-                    ? `${topikDday}일 남음`
-                    : `${Math.abs(topikDday)}일 지남 (만료)`}
-                </p>
-              )}
 
-              <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
-                <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
-                <span className="font-serif text-2xl text-[#1F2A44]">
-                  {user.gpa?.toFixed(2) ?? "—"}
-                </span>
-              </div>
+                {user.topikExpire && (
+                  <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3 py-2">
+                    <span className="text-xs text-[#8B8471]">자격 만료일</span>
+                    <span className="font-mono text-sm text-[#212A3B]">
+                      {user.topikExpire}
+                    </span>
+                  </div>
+                )}
+                {topikDday !== null && (
+                  <p
+                    className={`mt-2 text-right text-xs font-medium ${
+                      topikDday <= 30 ? "text-[#C1502E]" : "text-[#6E9C8F]"
+                    }`}
+                  >
+                    {topikDday >= 0
+                      ? `${topikDday}일 남음`
+                      : `${Math.abs(topikDday)}일 지남 (만료)`}
+                  </p>
+                )}
 
-              <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
-                <span className="text-sm text-[#3C4557]">학년</span>
-                <span className="font-serif text-sm text-[#1F2A44]">
-                  {ACADEMIC_YEAR_LABELS[user.academicYear] ??
-                    user.academicYear ??
-                    "없음"}
-                </span>
-              </div>
+                <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
+                  <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
+                  <span className="font-serif text-2xl text-[#1F2A44]">
+                    {user.gpa?.toFixed(2) ?? "—"}
+                  </span>
+                </div>
 
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-sm text-[#3C4557]">대학 인증 여부</span>
-                <span
-                  className={`text-xs font-medium ${
-                    user.certifiedUniversity
-                      ? "text-[#6E9C8F]"
-                      : "text-[#9A927C]"
-                  }`}
-                >
-                  {user.certifiedUniversity ? "인증됨" : "미인증"}
-                </span>
-              </div>
-            </>
-          )}
+                <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
+                  <span className="text-sm text-[#3C4557]">학년</span>
+                  <span className="font-serif text-sm text-[#1F2A44]">
+                    {ACADEMIC_YEAR_LABELS[user.academicYear] ??
+                      user.academicYear ??
+                      "없음"}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="text-sm text-[#3C4557]">대학 인증 여부</span>
+                  <span
+                    className={`text-xs font-medium ${
+                      user.certifiedUniversity
+                        ? "text-[#6E9C8F]"
+                        : "text-[#9A927C]"
+                    }`}
+                  >
+                    {user.certifiedUniversity ? "인증됨" : "미인증"}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </main>
 
       {showPasswordModal && (
         <PasswordChangeModal
@@ -1024,6 +885,6 @@ export default function ProfileSettingPage() {
           onClose={closePasswordModal}
         />
       )}
-    </div>
+    </>
   );
 }

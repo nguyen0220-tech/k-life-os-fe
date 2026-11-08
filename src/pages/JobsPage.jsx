@@ -1,13 +1,12 @@
 // pages/JobsPage.jsx
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import AppShell from "../components/AppShell";
+import { Link } from "react-router-dom";
 import { Icon } from "../components/icons";
 import {
   fetchWorkplaces,
   updateWorkingContract,
   deleteWorkingContract,
 } from "../api/workingApi";
-import { Link } from "react-router-dom";
 
 /**
  * JobsPage.jsx
@@ -15,6 +14,9 @@ import { Link } from "react-router-dom";
  * "일자리" — 급여 현황 대시보드. 근무지별 이번 달 실수령액(netSalary)과
  * 급여일(payDate, 클라이언트에서 payScheduleUtils로 추정) · 마지막 근무일
  * (thisMonthWorkLastDate)을 통장/명세서(passbook) 느낌으로 보여준다.
+ *
+ * Page này render qua <Outlet /> của AppShell (layout route) nên KHÔNG
+ * bọc AppShell nữa — chỉ trả về nội dung chính.
  *
  * 변경: BE의 workingContracts 쿼리가 더 이상 yearMonth를 받지 않으므로
  * 월 이동 기능을 제거했다. 기준 월은 응답의 thisMonth(서버 기준)를 사용한다.
@@ -292,7 +294,7 @@ export default function JobsPage() {
   const handleSaved = useCallback(() => loadWorkplaces(), [loadWorkplaces]);
 
   return (
-    <AppShell active="jobs">
+    <>
       <main className="min-w-0 flex-1">
         {/* --- 총 급여 요약 카드 --- */}
         <div className="overflow-hidden rounded-3xl border border-[#EFE8D5] bg-white px-5 pb-4 pt-5 shadow-sm">
@@ -332,12 +334,12 @@ export default function JobsPage() {
             <Icon.grid className="h-4 w-4 text-[#6E9C8F]" />
             전체보기
           </Link>
-          <a
-            href="/jobs/new"
+          <Link
+            to="/jobs/new"
             className="flex items-center justify-center gap-2 rounded-2xl border border-[#E3DAC4] bg-white/70 py-3 text-sm font-medium text-[#3C4557] hover:bg-white"
           >
             <Icon.building className="h-4 w-4 text-[#6E9C8F]" />새 근무지
-          </a>
+          </Link>
         </div>
 
         {/* --- 근무지 카드 목록 --- */}
@@ -514,6 +516,6 @@ export default function JobsPage() {
           onSaved={handleSaved}
         />
       )}
-    </AppShell>
+    </>
   );
 }

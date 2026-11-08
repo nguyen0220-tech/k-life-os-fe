@@ -1,8 +1,11 @@
 // components/AppShell.jsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "./icons";
 import { BrandLogo, BrandWordmark } from "./Brand";
-import { fetchNavbarProfile } from "../api/profileApi";
+import StudentCard from "./StudentCard";
+import { fetchNavbarProfile, uploadAvatar } from "../api/profileApi";
+import { logout } from "../api/authApi";
 
 // href có -> link điều hướng thật; không có href -> nút placeholder (기능 chưa làm)
 export const MENU_ITEMS = [
@@ -10,64 +13,146 @@ export const MENU_ITEMS = [
   { key: "courses", label: "내 강좌", icon: Icon.book, note: "기능 1" },
   { key: "visa", label: "비자 관리", icon: Icon.visa, note: "기능 2" },
   { key: "jobs", label: "일자리", icon: Icon.briefcase, href: "/jobs" },
-  { key: "schedule", label: "학사 일정", icon: Icon.calendar, note: "기능 4" },
+  { key: "schedule", label: "LMS", icon: Icon.calendar, note: "기능 4" },
   { key: "community", label: "커뮤니티", icon: Icon.users, note: "기능 5" },
   { key: "settings", label: "설정", icon: Icon.gear, note: "기능 6" },
 ];
 
+const LANGUAGE_VISAS = new Set(["D_4_1", "D_4_2"]);
+
 /**
- * AppShell
+ * AppShell (LAYOUT ROUTE)
  * -----------------------------------------------------------------------
- * Layout dùng chung: Navbar (trên) + Sidebar menu (trái) + slot nội dung ở giữa/phải.
- * `active`     = key trong MENU_ITEMS đang được chọn (vd: "home", "jobs").
- * `sidebarTop` = (tuỳ chọn) node hiển thị phía TRÊN menu ở sidebar trái
- *                (vd: thẻ 학생증). Sidebar cuộn sticky theo cả khối này + menu.
- * Truyền children là phần nội dung chính (center + right column tuỳ page tự dựng).
+ * Dùng trong App.jsx:
+ *   <Route element={<AppShell />}>
+ *     <Route path="/home" element={<HomePage />} />
+ *     ...
+ *   </Route>
  *
- * Logo/wordmark nằm ở ./Brand (BrandLogo, BrandWordmark) để dùng chung nhiều trang.
+ * Shell gồm: Navbar (trên) + Sidebar trái (thẻ avatar 학생증 + menu) + <Outlet />.
+ * Mỗi page chỉ render phần nội dung của mình (thường là <main className="min-w-0 flex-1">),
+ * KHÔNG import / bọc AppShell nữa.
+ *
+ * - `active` được suy ra tự động từ URL (/jobs/all, /jobs/new... đều sáng "일자리").
+ * - Upload avatar: bấm vào ảnh ở thẻ 학생증 (StudentCard) để chọn ảnh -> uploadAvatar().
+ *   Avatar ở navbar và thẻ cập nhật ngay vì dùng chung state `profile`.
+ * - Profile chỉ fetch 1 lần khi shell mount; page con có thể gọi
+ *   `const { refreshProfile } = useOutletContext();` để fetch lại (vd sau khi đổi avatar).
+ * - Nút đăng xuất nằm cạnh tên hiển thị ở navbar -> logout() rồi chuyển về /login.
  *
  * RESPONSIVE:
- *   - >= lg (1024px): sidebar hiển thị cố định như cũ (sticky bên trái).
- *   - < lg: sidebar ẩn mặc định, thay bằng nút hamburger (☰) trên navbar.
- *     Bấm vào sẽ mở sidebar dạng drawer trượt từ trái, có lớp phủ nền (backdrop).
- *     Bấm chọn 1 mục menu hoặc bấm ra ngoài backdrop sẽ tự đóng drawer.
+ *   - >= lg (1024px): sidebar cố định (sticky bên trái).
+ *   - < lg: sidebar ẩn, thay bằng nút hamburger mở drawer trượt từ trái.
+ *     Chuyển route hoặc bấm backdrop sẽ tự đóng drawer.
+ * -----------------------------------------------------------------------
  */
-export default function AppShell({ active, sidebarTop, children }) {
+export default function AppShell() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
   const [profile, setProfile] = useState(null);
+  const [profileError, setProfileError] = useState(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchNavbarProfile()
-      .then((data) => !cancelled && setProfile(data))
-      .catch(() => {})
-      .finally(() => !cancelled && setIsLoadingProfile(false));
-    return () => {
-      cancelled = true;
-    };
+  // --- Đăng xuất ---
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // --- Upload avatar (bấm vào ảnh ở thẻ 학생증) ---
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState(null);
+  const [avatarSuccess, setAvatarSuccess] = useState(false);
+
+  // Suy ra mục menu đang chọn từ URL
+  const active = MENU_ITEMS.find(
+    (item) =>
+      item.href &&
+      (pathname === item.href || pathname.startsWith(item.href + "/")),
+  )?.key;
+
+  const loadProfile = useCallback(async () => {
+    try {
+      const data = await fetchNavbarProfile();
+      setProfile(data);
+      setProfileError(null);
+      setAvatarFailed(false);
+    } catch (err) {
+      setProfileError(err.message ?? "정보를 불러오지 못했습니다");
+    } finally {
+      setIsLoadingProfile(false);
+    }
   }, []);
 
-  // Khoá cuộn nền khi drawer đang mở (trải nghiệm mobile chuẩn hơn)
   useEffect(() => {
-    if (isMenuOpen) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = prevOverflow;
-      };
+    loadProfile();
+  }, [loadProfile]);
+
+  // Đăng xuất: logout() tự xóa accessToken + username trong localStorage,
+  // kể cả khi API lỗi -> luôn chuyển về trang đăng nhập.
+  const handleLogout = useCallback(async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    await logout();
+    navigate("/login", { replace: true });
+  }, [isLoggingOut, navigate]);
+
+  // Upload avatar: API trả thẳng URL mới -> cập nhật ngay, không cần refetch
+  const handleAvatarUpload = useCallback(async (file) => {
+    setAvatarUploading(true);
+    setAvatarError(null);
+    setAvatarSuccess(false);
+    try {
+      const newAvatarUrl = await uploadAvatar(file);
+      setProfile((prev) => ({ ...prev, avatarUrl: newAvatarUrl }));
+      setAvatarFailed(false);
+      setAvatarSuccess(true);
+      setTimeout(() => setAvatarSuccess(false), 3000);
+    } catch (err) {
+      setAvatarError(err.message ?? "아바타 업로드 실패");
+    } finally {
+      setAvatarUploading(false);
     }
+  }, []);
+
+  // Đóng drawer mỗi khi đổi route
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [pathname]);
+
+  // Khoá cuộn nền khi drawer đang mở
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
   }, [isMenuOpen]);
 
   const user = profile ?? {};
-  // Schema không có fullName, chỉ có firstName/lastName -> tự ghép (kiểu Hàn: 성+이름, không cách).
+  // Schema không có fullName -> tự ghép (kiểu Hàn: 성+이름, không cách).
   const fullName = `${user.lastName ?? ""}${user.firstName ?? ""}`;
   const initials = fullName
     ? ((user.lastName?.[0] ?? "") + (user.firstName?.[0] ?? "")).toUpperCase()
     : "?";
 
-  // Nội dung menu dùng chung cho cả sidebar tĩnh (desktop) và drawer (mobile)
+  // Thẻ avatar đầu sidebar — hiện ở MỌI page trong shell
+  const sidebarTop = (
+    <StudentCard
+      fullName={fullName}
+      avatarUrl={user.avatarUrl}
+      isLanguageVisa={LANGUAGE_VISAS.has(user.visa)}
+      isLoading={isLoadingProfile}
+      error={profileError}
+      onAvatarChange={handleAvatarUpload}
+      isAvatarUploading={avatarUploading}
+      avatarError={avatarError}
+      avatarSuccess={avatarSuccess}
+    />
+  );
+
+  // Menu dùng chung cho sidebar tĩnh (desktop) và drawer (mobile)
   function renderMenu() {
     return (
       <ul className="space-y-1">
@@ -93,15 +178,12 @@ export default function AppShell({ active, sidebarTop, children }) {
           return (
             <li key={item.key}>
               {item.href ? (
-                <a
-                  href={item.href}
-                  className={className}
-                  onClick={() => setIsMenuOpen(false)}
-                >
+                <Link to={item.href} className={className}>
                   {content}
-                </a>
+                </Link>
               ) : (
                 <button
+                  type="button"
                   className={className}
                   onClick={() => setIsMenuOpen(false)}
                 >
@@ -120,8 +202,9 @@ export default function AppShell({ active, sidebarTop, children }) {
       {/* ---------------- NAVBAR ---------------- */}
       <header className="sticky top-0 z-20 border-b border-[#E3DAC4] bg-[#F7F3EA]/90 backdrop-blur">
         <div className="flex h-16 items-center gap-4 px-5">
-          {/* Hamburger: chỉ hiện dưới lg, vì >= lg đã có sidebar cố định */}
+          {/* Hamburger: chỉ hiện dưới lg */}
           <button
+            type="button"
             onClick={() => setIsMenuOpen(true)}
             aria-label="메뉴 열기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white lg:hidden"
@@ -140,10 +223,10 @@ export default function AppShell({ active, sidebarTop, children }) {
             </svg>
           </button>
 
-          <a href="/" className="flex items-center gap-2.5">
+          <Link to="/home" className="flex items-center gap-2.5">
             <BrandLogo />
             <BrandWordmark />
-          </a>
+          </Link>
 
           <div className="mx-auto hidden max-w-md flex-1 items-center gap-2 rounded-full border border-[#E3DAC4] bg-white/70 px-4 py-2 md:flex">
             <Icon.search className="h-4 w-4 text-[#9A927C]" />
@@ -154,11 +237,14 @@ export default function AppShell({ active, sidebarTop, children }) {
           </div>
 
           <div className="ml-auto flex items-center gap-3">
-            <button className="relative grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white">
+            <button
+              type="button"
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white"
+            >
               <Icon.bell className="h-4.5 w-4.5" />
               <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#C1502E] ring-2 ring-[#F7F3EA]" />
             </button>
-            <div className="flex items-center gap-2 rounded-full border border-[#E3DAC4] bg-white/70 py-1 pl-1 pr-3">
+            <div className="flex items-center gap-2 rounded-full border border-[#E3DAC4] bg-white/70 py-1 pl-1 pr-1.5">
               {user.avatarUrl && !avatarFailed ? (
                 <img
                   src={user.avatarUrl}
@@ -174,13 +260,33 @@ export default function AppShell({ active, sidebarTop, children }) {
               <span className="hidden text-sm font-medium sm:inline">
                 {isLoadingProfile ? "불러오는 중..." : fullName || "—"}
               </span>
+
+              <span
+                className="mx-0.5 h-5 w-px bg-[#E3DAC4]"
+                aria-hidden="true"
+              />
+
+              {/* Nút đăng xuất */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                aria-label="로그아웃"
+                title="로그아웃"
+                className="grid h-7 w-7 place-items-center rounded-full text-[#6E9C8F] transition hover:bg-[#EFE8D5] hover:text-[#C1502E] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isLoggingOut ? (
+                  <Icon.spinner className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Icon.logout className="h-4 w-4" />
+                )}
+              </button>
             </div>
           </div>
         </div>
       </header>
 
       {/* ---------------- MOBILE DRAWER (< lg) ---------------- */}
-      {/* Backdrop: bấm ra ngoài để đóng menu */}
       <div
         onClick={() => setIsMenuOpen(false)}
         aria-hidden="true"
@@ -200,6 +306,7 @@ export default function AppShell({ active, sidebarTop, children }) {
             <BrandWordmark />
           </div>
           <button
+            type="button"
             onClick={() => setIsMenuOpen(false)}
             aria-label="메뉴 닫기"
             className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] text-[#1F2A44] hover:bg-[#EFE8D5]"
@@ -231,7 +338,6 @@ export default function AppShell({ active, sidebarTop, children }) {
       <div className="mx-auto flex max-w-[1400px] gap-5 px-5 py-6">
         {/* ============ LEFT: SIDEBAR TĨNH (chỉ >= lg) ============ */}
         <aside className="hidden w-60 shrink-0 lg:block">
-          {/* sticky đặt ở wrapper để thẻ phía trên và menu cuộn cùng nhau */}
           <div className="sticky top-24 space-y-4">
             {sidebarTop}
 
@@ -244,8 +350,8 @@ export default function AppShell({ active, sidebarTop, children }) {
           </div>
         </aside>
 
-        {/* ============ CENTER + RIGHT: nội dung riêng của từng page ============ */}
-        {children}
+        {/* ============ NỘI DUNG CỦA TỪNG PAGE ============ */}
+        <Outlet context={{ refreshProfile: loadProfile }} />
       </div>
     </div>
   );

@@ -1,7 +1,6 @@
 // pages/AllWorksPage.jsx
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import AppShell from "../components/AppShell";
 import { Icon } from "../components/icons";
 import { fetchTotalWorks } from "../api/workingApi";
 import { fetchHolidays } from "../api/holidayApi";
@@ -9,6 +8,9 @@ import { fetchHolidays } from "../api/holidayApi";
 /**
  * AllWorksPage.jsx — "전체보기"
  * -----------------------------------------------------------------------
+ * Page này render qua <Outlet /> của AppShell (layout route) nên KHÔNG
+ * bọc AppShell nữa — chỉ trả về nội dung chính (+ modal) trong Fragment.
+ *
  * 모든 근무지의 근무 기록을 월간 달력으로 보여준다.
  * - 상단 칩으로 근무지를 켜고 끄면 해당 근무지의 근무일만 달력에 표시
  * - 각 날짜: 근무지별 근무시간 바(시:분) + 하루 급여 합계
@@ -281,7 +283,7 @@ export default function AllWorksPage() {
   const picker = pickerDay ? describeDay(pickerDay) : null;
 
   return (
-    <AppShell active="jobs">
+    <>
       <main className="min-w-0 flex-1">
         {/* --- 헤더 --- */}
         <div className="flex items-center justify-between px-1">
@@ -691,6 +693,6 @@ export default function AllWorksPage() {
           </div>
         </div>
       )}
-    </AppShell>
+    </>
   );
 }
