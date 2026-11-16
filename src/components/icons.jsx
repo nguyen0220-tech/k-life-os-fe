@@ -654,4 +654,89 @@ export const Icon = {
       />
     </svg>
   ),
+
+  // địa điểm / 강의실
+  mapPin: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0c0 5.4 6.5 11 6.5 11Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="10" r="2.4" />
+    </svg>
+  ),
+
+  // lớp học online / 온라인 수업
+  monitor: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect x="3" y="4.5" width="18" height="12" rx="2" />
+      <path d="M8.5 20h7M12 16.5V20" strokeLinecap="round" />
+    </svg>
+  ),
+
+  // 시간표 만들기: lịch có dấu +
+  calendarPlus: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" strokeLinecap="round" />
+      <path d="M12 12.6v4.8M9.6 15h4.8" strokeLinecap="round" />
+    </svg>
+  ),
+
+  // 과목 추가: sách có dấu +
+  bookPlus: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M13 7v6M10 10h6" strokeLinecap="round" />
+    </svg>
+  ),
+
+  // 시간 추가: đồng hồ có dấu +
+  clockPlus: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <circle cx="11" cy="13" r="8" />
+      <path d="M11 8.5V13l3 2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19 2v6M16 5h6" strokeLinecap="round" />
+    </svg>
+  ),
 };

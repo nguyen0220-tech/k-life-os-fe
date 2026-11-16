@@ -10,10 +10,13 @@ import { logout } from "../api/authApi";
 // href có -> link điều hướng thật; không có href -> nút placeholder (기능 chưa làm)
 export const MENU_ITEMS = [
   { key: "home", label: "홈", icon: Icon.home, href: "/home" },
-  { key: "courses", label: "내 강좌", icon: Icon.book, note: "기능 1" },
-  { key: "visa", label: "비자 관리", icon: Icon.visa, note: "기능 2" },
   { key: "jobs", label: "일자리", icon: Icon.briefcase, href: "/jobs" },
-  { key: "schedule", label: "LMS", icon: Icon.calendar, note: "기능 4" },
+  {
+    key: "schedule",
+    label: "수업 시간표",
+    icon: Icon.calendar,
+    href: "/timetable",
+  },
   { key: "community", label: "커뮤니티", icon: Icon.users, note: "기능 5" },
   { key: "settings", label: "설정", icon: Icon.gear, note: "기능 6" },
 ];
