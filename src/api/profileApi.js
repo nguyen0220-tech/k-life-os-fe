@@ -61,7 +61,7 @@ export async function uploadAvatar(file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch(`${API_BASE_URL}/profile/avatar`, {
+  const res = await fetch(`${API_BASE_URL}/api/profile/avatar`, {
     method: "POST",
     headers: authHeaders(), // KHÔNG set Content-Type, để browser tự set boundary cho multipart
     body: formData,
@@ -71,7 +71,7 @@ export async function uploadAvatar(file) {
 }
 
 export async function updateInfo({ firstName, lastName }) {
-  const res = await fetch(`${API_BASE_URL}/profile/info`, {
+  const res = await fetch(`${API_BASE_URL}/api/profile/info`, {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ firstName, lastName }),
@@ -81,7 +81,7 @@ export async function updateInfo({ firstName, lastName }) {
 }
 
 export async function updateVisa({ visa, visaExpire }) {
-  const res = await fetch(`${API_BASE_URL}/profile/visa`, {
+  const res = await fetch(`${API_BASE_URL}/api/profile/visa`, {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ visa, visaExpire }), // visaExpire dạng "YYYY-MM-DD"
@@ -97,7 +97,7 @@ export async function updateStudy({
   academicYear,
   certifiedUniversity,
 }) {
-  const res = await fetch(`${API_BASE_URL}/profile/study`, {
+  const res = await fetch(`${API_BASE_URL}/api/profile/study`, {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
@@ -114,7 +114,7 @@ export async function updateStudy({
 
 /**
  * Đổi mật khẩu.
- * BE: POST /profile/password
+ * BE: POST /api/profile/password
  *   - @AuthenticationPrincipal Long userId  -> lấy từ JWT (server tự giải mã, FE không cần gửi)
  *   - @RequestHeader("Authorization") String authHeader -> đã có sẵn qua authHeaders()
  *   - @RequestBody ChangePasswordRequest { oldPassword, newPassword, confirmPassword }
@@ -125,7 +125,7 @@ export async function changePassword({
   newPassword,
   confirmPassword,
 }) {
-  const res = await fetch(`${API_BASE_URL}/profile/password`, {
+  const res = await fetch(`${API_BASE_URL}/api/profile/password`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ oldPassword, newPassword, confirmPassword }),

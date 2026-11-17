@@ -107,7 +107,7 @@ export async function updateWorkingContract(contractId, payload) {
     throw new Error("contractId는 필수입니다.");
   }
 
-  const res = await fetch(`${BASE_URL}/working/contract/${contractId}`, {
+  const res = await fetch(`${BASE_URL}/api/working/contract/${contractId}`, {
     method: "PUT",
     headers: authHeaders(),
     body: JSON.stringify(payload),
@@ -132,7 +132,7 @@ export async function deleteWorkingContract(contractId) {
     throw new Error("contractId는 필수입니다.");
   }
 
-  const res = await fetch(`${BASE_URL}/working/contract/${contractId}`, {
+  const res = await fetch(`${BASE_URL}/api/working/contract/${contractId}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -157,7 +157,7 @@ function authHeaders(extra = {}) {
 }
 
 export async function createWorkingContract(payload) {
-  const res = await fetch(`${BASE_URL}/working/contract`, {
+  const res = await fetch(`${BASE_URL}/api/working/contract`, {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(payload),
@@ -174,7 +174,7 @@ export async function createWorkingContract(payload) {
 }
 
 export async function createWorkRecord(payload) {
-  const res = await fetch(`${BASE_URL}/working/record`, {
+  const res = await fetch(`${BASE_URL}/api/working/contract/record`, {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(payload),
@@ -192,7 +192,7 @@ export async function createWorkRecord(payload) {
 
 /**
  * 근무 기록(WorkRecord) 수정
- * PUT /working/record/{recordId}
+ * PUT /api/working/contract/record/{recordId}
  * @param {number|string} recordId - 수정할 근무 기록 id
  * @param {{
  *   startTime: string,          // "HH:mm:ss" (필수)
@@ -208,11 +208,14 @@ export async function updateWorkRecord(recordId, payload) {
     throw new Error("recordId는 필수입니다.");
   }
 
-  const res = await fetch(`${BASE_URL}/working/record/${recordId}`, {
-    method: "PUT",
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
-  });
+  const res = await fetch(
+    `${BASE_URL}/api/working/contract/record/${recordId}`,
+    {
+      method: "PUT",
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    },
+  );
 
   const json = await res.json().catch(() => null);
 
@@ -226,7 +229,7 @@ export async function updateWorkRecord(recordId, payload) {
 
 /**
  * 근무 기록(WorkRecord) 삭제
- * DELETE /working/record/{recordId}
+ * DELETE /api/working/contract/record/{recordId}
  * @param {number|string} recordId - 삭제할 근무 기록 id
  */
 export async function deleteWorkRecord(recordId) {
@@ -234,10 +237,13 @@ export async function deleteWorkRecord(recordId) {
     throw new Error("recordId는 필수입니다.");
   }
 
-  const res = await fetch(`${BASE_URL}/working/record/${recordId}`, {
-    method: "DELETE",
-    headers: authHeaders(),
-  });
+  const res = await fetch(
+    `${BASE_URL}/api/working/contract/record/${recordId}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(),
+    },
+  );
 
   const json = await res.json().catch(() => null);
 

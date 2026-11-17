@@ -42,7 +42,7 @@ export async function fetchUsers(page, size) {
  * @param {string} reason
  */
 export async function blockUser(userId, reason) {
-  const res = await fetch(`${BASE_URL}/user/manager/${userId}/block`, {
+  const res = await fetch(`${BASE_URL}/api/user/manager/${userId}/block`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ reason }),
@@ -57,7 +57,7 @@ export async function blockUser(userId, reason) {
  * @param {number|string} userId
  */
 export async function unblockUser(userId) {
-  const res = await fetch(`${BASE_URL}/user/manager/${userId}/unblock`, {
+  const res = await fetch(`${BASE_URL}/api/user/manager/${userId}/unblock`, {
     method: "POST",
     headers: authHeaders(),
   });

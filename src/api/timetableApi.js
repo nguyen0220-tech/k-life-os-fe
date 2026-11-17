@@ -5,7 +5,10 @@
 //   - Thao tác ghi (tạo / xóa / thêm môn): qua fetch REST + authHeaders + handleResponse.
 
 import { client } from "./apolloApi.js";
-import { TIMETABLES_QUERY } from "../graphql-queries/timetableQueries";
+import {
+  TIMETABLES_QUERY,
+  CURRENT_TIMETABLE_QUERY,
+} from "../graphql-queries/timetableQueries";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -49,11 +52,24 @@ export async function fetchTimetables() {
   return (data.timetables ?? []).filter(Boolean);
 }
 
+/**
+ * Thời khóa biểu của học kỳ hiện tại.
+ * -> { id, startDate, endDate, year, semester, ongoing, courses: [...] } | null
+ * (null khi chưa có học kỳ nào đang diễn ra)
+ */
+export async function fetchCurrentTimetable() {
+  const { data } = await client.query({
+    query: CURRENT_TIMETABLE_QUERY,
+    fetchPolicy: "network-only",
+  });
+  return data.currentTimetable ?? null;
+}
+
 // ---- Thao tác ghi (REST) ----
 
 /**
  * Tạo thời khóa biểu.
- * BE: POST /timetable
+ * BE: POST /api/timetable
  *   - @AuthenticationPrincipal Long userId -> lấy từ JWT (FE không cần gửi)
  *   - @RequestBody TimetableRequest { startDay, endDay, year, semester }
  *       startDay / endDay: LocalDate -> "YYYY-MM-DD"
@@ -62,7 +78,7 @@ export async function fetchTimetables() {
  * Response: ApiResponse<Void> -> không có data (handleResponse trả về undefined)
  */
 export async function createTimetable({ startDay, endDay, year, semester }) {
-  const res = await fetch(`${API_BASE_URL}/timetable`, {
+  const res = await fetch(`${API_BASE_URL}/api/timetable`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
@@ -78,11 +94,11 @@ export async function createTimetable({ startDay, endDay, year, semester }) {
 
 /**
  * Xóa thời khóa biểu.
- * BE: DELETE /timetable/{timetableId}
+ * BE: DELETE /api/timetable/{timetableId}
  * Response: ApiResponse<String> -> trả về message
  */
 export async function deleteTimetable(timetableId) {
-  const res = await fetch(`${API_BASE_URL}/timetable/${timetableId}`, {
+  const res = await fetch(`${API_BASE_URL}/api/timetable/${timetableId}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -92,7 +108,7 @@ export async function deleteTimetable(timetableId) {
 
 /**
  * Thêm môn học vào thời khóa biểu.
- * BE: POST /timetables/{timetableId}/courses
+ * BE: POST /api/timetables/{timetableId}/courses
  *   body: CourseRequest { courseName, credits, type, courseTimes[] }
  *     type: "ONLINE" | "OFFLINE"
  *     courseTimes[]: CourseTimeRequest
@@ -108,21 +124,24 @@ export async function addCourseToTimetable(
   timetableId,
   { courseName, credits, type, courseTimes },
 ) {
-  const res = await fetch(`${API_BASE_URL}/timetables/${timetableId}/courses`, {
-    method: "POST",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      courseName: courseName.trim(),
-      credits: Number(credits),
-      type,
-      courseTimes: courseTimes.map((t) => ({
-        startTime: t.start,
-        endTime: t.end,
-        dayOfWeek: t.dayOfWeek,
-        location: t.location.trim(),
-      })),
-    }),
-  });
+  const res = await fetch(
+    `${API_BASE_URL}/api/timetables/${timetableId}/courses`,
+    {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        courseName: courseName.trim(),
+        credits: Number(credits),
+        type,
+        courseTimes: courseTimes.map((t) => ({
+          startTime: t.start,
+          endTime: t.end,
+          dayOfWeek: t.dayOfWeek,
+          location: t.location.trim(),
+        })),
+      }),
+    },
+  );
 
   return handleResponse(res);
 }

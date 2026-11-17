@@ -19,27 +19,23 @@ import {
  * Gồm 3 phần:
  *   1) Form tạo thời khóa biểu (startDay, endDay, year, semester)
  *      -> `createTimetable` (POST /timetable).
- *   2) Danh sách học kỳ đã đăng ký: `fetchTimetables` (GraphQL `timetables`).
- *      Mỗi dòng có 2 nút:
- *        - "과목 추가": mở hộp thoại thêm môn học -> `addCourseToTimetable`
- *          (POST /timetables/{id}/courses).
- *        - thùng rác: mở hộp thoại xác nhận -> `deleteTimetable`
- *          (DELETE /timetable/{id}).
- *   3) Hộp thoại thêm môn học: tên môn, số tín chỉ, loại lớp (ONLINE/OFFLINE)
- *      và danh sách giờ học (courseTimes) có thể thêm / xóa từng dòng.
+ *   2) Danh sách học kỳ đã đăng ký: `fetchTimetables` (GraphQL `timetables`,
+ *      kèm `courses { courseTimes }`). Mỗi dòng có 2 nút:
+ *        - "과목 추가": mở hộp thoại môn học của học kỳ đó.
+ *        - thùng rác: mở hộp thoại xác nhận -> `deleteTimetable`.
+ *   3) Hộp thoại môn học (của một học kỳ):
+ *      - Phía trên: danh sách môn ĐÃ CÓ (tên môn, tín chỉ, loại lớp,
+ *        thứ / giờ / phòng học của từng buổi).
+ *      - Phía dưới: form thêm môn mới (tên môn, tín chỉ, ONLINE/OFFLINE,
+ *        danh sách giờ học có thể thêm / xóa từng dòng).
+ *      - Thêm xong modal vẫn mở, danh sách tự cập nhật để thêm tiếp.
  *      - ONLINE: ô 강의실 bị khóa và tự điền "온라인".
  *      - Chỉ được "시간 추가" khi dòng giờ học cuối đã nhập đủ & hợp lệ.
  *
  * Dạng dữ liệu một học kỳ trả về:
- *   { id, startDate, endDate, year, semester, ongoing }
- *
- * Body thêm môn học (khớp CourseRequest ở backend):
- *   {
- *     courseName: string,
- *     credits: number (0..10),
- *     type: "ONLINE" | "OFFLINE",
- *     courseTimes: [{ start: "HH:mm", end: "HH:mm", dayOfWeek: "MONDAY"…, location }]
- *   }
+ *   { id, startDate, endDate, year, semester, ongoing,
+ *     courses: [{ id, courseName, credits, type,
+ *                 courseTimes: [{ id, startTime, endTime, dayOfWeek, location }] }] }
  * -----------------------------------------------------------------------
  */
 
@@ -74,6 +70,27 @@ const DAYS = [
   { value: "SATURDAY", label: "토요일", short: "토" },
   { value: "SUNDAY", label: "일요일", short: "일" },
 ];
+
+// LocalTime từ server có thể là "09:00:00" -> chỉ lấy "09:00"
+function formatTime(value) {
+  return typeof value === "string" ? value.slice(0, 5) : "";
+}
+
+// Sắp xếp giờ học theo thứ trong tuần rồi theo giờ bắt đầu
+function sortCourseTimes(times) {
+  const order = (d) => DAYS.findIndex((x) => x.value === d);
+  return [...(times ?? [])]
+    .filter(Boolean)
+    .sort(
+      (a, b) =>
+        order(a.dayOfWeek) - order(b.dayOfWeek) ||
+        String(a.startTime).localeCompare(String(b.startTime)),
+    );
+}
+
+function dayShort(value) {
+  return DAYS.find((d) => d.value === value)?.short ?? value;
+}
 
 // Khớp enum CourseType ở backend
 const COURSE_TYPES = [
@@ -208,6 +225,77 @@ function Modal({
   );
 }
 
+// Danh sách môn học đã có trong học kỳ (hiện trong modal thêm môn)
+function ExistingCourses({ courses }) {
+  const list = (courses ?? []).filter(Boolean);
+
+  return (
+    <div>
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[#3C4557]">
+        <Icon.grid className="h-3.5 w-3.5 text-[#9A927C]" />
+        등록된 과목
+        <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[11px] font-semibold text-[#5E573F]">
+          {list.length}
+        </span>
+      </p>
+
+      {list.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-[#E3DAC4] bg-white/60 px-3 py-4 text-center text-xs text-[#9A927C]">
+          아직 등록된 과목이 없습니다.
+        </p>
+      ) : (
+        <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
+          {list.map((c) => (
+            <li
+              key={c.id}
+              className="rounded-xl border border-[#E3DAC4] bg-white p-3"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-[#1F2A44]">
+                  {c.courseName}
+                </p>
+                <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[11px] font-medium text-[#5E573F]">
+                  {c.credits}학점
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    c.type === "ONLINE"
+                      ? "bg-[#DDEBE6] text-[#2F5A4E]"
+                      : "bg-[#E6E9F2] text-[#1F2A44]"
+                  }`}
+                >
+                  {c.type === "ONLINE" ? "온라인" : "대면"}
+                </span>
+              </div>
+
+              <ul className="mt-2 space-y-1">
+                {sortCourseTimes(c.courseTimes).map((t) => (
+                  <li
+                    key={t.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#3C4557]"
+                  >
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1F2A44] text-[11px] font-semibold text-[#F7F3EA]">
+                      {dayShort(t.dayOfWeek)}
+                    </span>
+                    <span className="flex items-center gap-1 font-mono">
+                      <Icon.clock className="h-3 w-3 text-[#9A927C]" />
+                      {formatTime(t.startTime)} – {formatTime(t.endTime)}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Icon.mapPin className="h-3 w-3 text-[#9A927C]" />
+                      {t.location}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ---------------- Page ----------------
 export default function TimetableManagePage() {
   const [form, setForm] = useState(() => ({
@@ -229,11 +317,18 @@ export default function TimetableManagePage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
 
-  // Thêm môn học: học kỳ đang thêm, form môn học, trạng thái gửi, lỗi
-  const [courseTarget, setCourseTarget] = useState(null);
+  // Môn học: lưu id học kỳ (không lưu cả object) để dữ liệu trong modal
+  // luôn mới sau mỗi lần refresh danh sách.
+  const [courseTargetId, setCourseTargetId] = useState(null);
   const [courseForm, setCourseForm] = useState(emptyCourseForm);
   const [isAddingCourse, setIsAddingCourse] = useState(false);
   const [courseError, setCourseError] = useState(null);
+  const [courseSuccess, setCourseSuccess] = useState(null);
+
+  const courseTarget = useMemo(
+    () => semesters.find((s) => s.id === courseTargetId) ?? null,
+    [semesters, courseTargetId],
+  );
 
   // Các cặp (학년도, 학기) đã đăng ký -> không cho tạo trùng
   const takenKeys = useMemo(
@@ -269,8 +364,9 @@ export default function TimetableManagePage() {
     );
   }, [form.year, form.semester]);
 
-  const fetchSemesters = useCallback(async () => {
-    setIsListLoading(true);
+  // silent = true: refresh âm thầm (không bật spinner làm nháy danh sách)
+  const fetchSemesters = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setIsListLoading(true);
     setListError(null);
     try {
       const data = await fetchTimetables();
@@ -278,7 +374,7 @@ export default function TimetableManagePage() {
     } catch (err) {
       setListError(err.message ?? "등록된 학기를 불러오지 못했습니다");
     } finally {
-      setIsListLoading(false);
+      if (!silent) setIsListLoading(false);
     }
   }, []);
 
@@ -292,6 +388,13 @@ export default function TimetableManagePage() {
     const t = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(t);
   }, [notice]);
+
+  // Tự ẩn thông báo thêm môn thành công trong modal sau 4 giây
+  useEffect(() => {
+    if (!courseSuccess) return;
+    const t = setTimeout(() => setCourseSuccess(null), 4000);
+    return () => clearTimeout(t);
+  }, [courseSuccess]);
 
   const setField = (key) => (e) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -319,7 +422,7 @@ export default function TimetableManagePage() {
       await createTimetable(form);
       setNotice("시간표가 만들어졌습니다.");
       setForm((f) => ({ ...f, endDay: "" }));
-      fetchSemesters(); // làm mới danh sách học kỳ đã đăng ký
+      fetchSemesters({ silent: true }); // làm mới danh sách học kỳ đã đăng ký
     } catch (err) {
       setFormError(err.message ?? "시간표를 만들지 못했습니다");
     } finally {
@@ -350,7 +453,7 @@ export default function TimetableManagePage() {
           ? message
           : "시간표가 삭제되었습니다.",
       );
-      await fetchSemesters(); // làm mới danh sách (học kỳ vừa xóa có thể tạo lại)
+      await fetchSemesters({ silent: true }); // học kỳ vừa xóa có thể tạo lại
     } catch (err) {
       setDeleteError(err.message ?? "시간표를 삭제하지 못했습니다");
     } finally {
@@ -358,16 +461,18 @@ export default function TimetableManagePage() {
     }
   };
 
-  // ---------------- Thêm môn học ----------------
+  // ---------------- Môn học ----------------
   const openCourse = (semester) => {
     setCourseError(null);
+    setCourseSuccess(null);
     setCourseForm(emptyCourseForm());
-    setCourseTarget(semester);
+    setCourseTargetId(semester.id);
   };
 
   const closeCourse = useCallback(() => {
-    setCourseTarget(null);
+    setCourseTargetId(null);
     setCourseError(null);
+    setCourseSuccess(null);
   }, []);
 
   const setCourseField = (key) => (e) =>
@@ -425,6 +530,7 @@ export default function TimetableManagePage() {
     e.preventDefault();
     if (!courseTarget) return;
     setCourseError(null);
+    setCourseSuccess(null);
 
     const problem = validateCourse(courseForm);
     if (problem) {
@@ -450,8 +556,9 @@ export default function TimetableManagePage() {
     try {
       await addCourseToTimetable(courseTarget.id, payload);
       const name = courseForm.courseName.trim();
-      setCourseTarget(null);
-      setNotice(`'${name}' 과목이 추가되었습니다.`);
+      setCourseSuccess(`'${name}' 과목이 추가되었습니다.`);
+      setCourseForm(emptyCourseForm()); // sẵn sàng nhập môn tiếp theo
+      await fetchSemesters({ silent: true }); // cập nhật danh sách môn trong modal
     } catch (err) {
       setCourseError(err.message ?? "과목을 추가하지 못했습니다");
     } finally {
@@ -639,7 +746,7 @@ export default function TimetableManagePage() {
             <p className="text-sm text-[#3C4557]">{listError}</p>
             <button
               type="button"
-              onClick={fetchSemesters}
+              onClick={() => fetchSemesters()}
               className="rounded-full bg-[#1F2A44] px-4 py-2 text-sm font-medium text-[#F7F3EA] transition hover:opacity-90"
             >
               다시 시도
@@ -664,66 +771,72 @@ export default function TimetableManagePage() {
           </div>
         ) : (
           <ul className="space-y-2">
-            {semesters.map((s) => (
-              <li
-                key={s.id}
-                className="group flex items-center gap-3 rounded-xl border border-[#E3DAC4] bg-white p-3 transition hover:border-[#1F2A44]/30 hover:shadow-sm"
-              >
-                <div
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
-                    s.ongoing
-                      ? "bg-[#DDEBE6] text-[#2F5A4E]"
-                      : "bg-[#EFE8D5] text-[#5E573F]"
-                  }`}
+            {semesters.map((s) => {
+              const courseCount = (s.courses ?? []).filter(Boolean).length;
+              return (
+                <li
+                  key={s.id}
+                  className="group flex items-center gap-3 rounded-xl border border-[#E3DAC4] bg-white p-3 transition hover:border-[#1F2A44]/30 hover:shadow-sm"
                 >
-                  <Icon.graduationCap className="h-5 w-5" />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-[#1F2A44]">
-                      {s.year}학년도 {semesterLabel(s.semester)}
-                    </p>
-                    {s.ongoing && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDEBE6] px-2 py-0.5 text-[11px] font-medium text-[#2F5A4E]">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2F5A4E]" />
-                        진행 중
-                      </span>
-                    )}
+                  <div
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                      s.ongoing
+                        ? "bg-[#DDEBE6] text-[#2F5A4E]"
+                        : "bg-[#EFE8D5] text-[#5E573F]"
+                    }`}
+                  >
+                    <Icon.graduationCap className="h-5 w-5" />
                   </div>
-                  <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-[#9A927C]">
-                    <Icon.clock className="h-3.5 w-3.5 shrink-0" />
-                    {s.startDate} – {s.endDate}
-                  </p>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => openCourse(s)}
-                  aria-label={`${s.year}학년도 ${semesterLabel(s.semester)}에 과목 추가`}
-                  title="과목 추가"
-                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white px-3 text-sm font-medium text-[#1F2A44] transition hover:border-[#1F2A44] hover:bg-[#1F2A44] hover:text-[#F7F3EA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2A44]/30"
-                >
-                  <Icon.bookPlus className="h-4 w-4" />
-                  <span className="hidden sm:inline">과목 추가</span>
-                </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[#1F2A44]">
+                        {s.year}학년도 {semesterLabel(s.semester)}
+                      </p>
+                      {s.ongoing && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDEBE6] px-2 py-0.5 text-[11px] font-medium text-[#2F5A4E]">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2F5A4E]" />
+                          진행 중
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-[#9A927C]">
+                      <Icon.clock className="h-3.5 w-3.5 shrink-0" />
+                      {s.startDate} – {s.endDate}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#9A927C]">
+                      과목 {courseCount}개
+                    </p>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => openDelete(s)}
-                  aria-label={`${s.year}학년도 ${semesterLabel(s.semester)} 삭제`}
-                  title="삭제"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#9A927C] transition hover:bg-[#F6E1D8] hover:text-[#C1502E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C1502E]/40"
-                >
-                  <Icon.trash className="h-[18px] w-[18px]" />
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => openCourse(s)}
+                    aria-label={`${s.year}학년도 ${semesterLabel(s.semester)}에 과목 추가`}
+                    title="과목 추가"
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white px-3 text-sm font-medium text-[#1F2A44] transition hover:border-[#1F2A44] hover:bg-[#1F2A44] hover:text-[#F7F3EA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2A44]/30"
+                  >
+                    <Icon.bookPlus className="h-4 w-4" />
+                    <span className="hidden sm:inline">과목 추가</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openDelete(s)}
+                    aria-label={`${s.year}학년도 ${semesterLabel(s.semester)} 삭제`}
+                    title="삭제"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#9A927C] transition hover:bg-[#F6E1D8] hover:text-[#C1502E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C1502E]/40"
+                  >
+                    <Icon.trash className="h-[18px] w-[18px]" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
 
-      {/* ---------- Hộp thoại thêm môn học ---------- */}
+      {/* ---------- Hộp thoại môn học (danh sách có sẵn + thêm mới) ---------- */}
       {courseTarget && (
         <Modal
           onClose={closeCourse}
@@ -761,7 +874,18 @@ export default function TimetableManagePage() {
             </button>
           </div>
 
+          {/* Môn đã có: tên môn, thứ, giờ, phòng học */}
+          <div className="mb-4">
+            <ExistingCourses courses={courseTarget.courses} />
+          </div>
+
+          <div className="mb-4 border-t border-[#E3DAC4]" />
+
           <form onSubmit={handleAddCourse} className="space-y-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
+              새 과목
+            </p>
+
             {/* Tên môn + tín chỉ */}
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
               <label className="block">
@@ -975,6 +1099,16 @@ export default function TimetableManagePage() {
               </ul>
             </div>
 
+            {courseSuccess && (
+              <p
+                role="status"
+                className="flex items-start gap-2 rounded-xl bg-[#DDEBE6] px-3 py-2 text-sm text-[#2F5A4E]"
+              >
+                <Icon.check className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{courseSuccess}</span>
+              </p>
+            )}
+
             {courseError && (
               <p
                 role="alert"
@@ -993,7 +1127,7 @@ export default function TimetableManagePage() {
                 className="flex h-9 items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white px-4 text-sm font-medium text-[#1F2A44] transition hover:bg-[#EFE8D5] disabled:opacity-60"
               >
                 <Icon.close className="h-4 w-4" />
-                취소
+                닫기
               </button>
               <button
                 type="submit"

@@ -2,7 +2,7 @@
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 export async function login(username, password) {
-  const response = await fetch(`${BASE_URL}/auth/login`, {
+  const response = await fetch(`${BASE_URL}/api/auth/login`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -46,7 +46,7 @@ export const CHECK_EXISTING_TYPE = {
 };
 
 export async function checkExisting(type, info) {
-  const response = await fetch(`${BASE_URL}/auth/exists`, {
+  const response = await fetch(`${BASE_URL}/api/auth/exists`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -69,7 +69,7 @@ export async function checkExisting(type, info) {
 
 export async function logout() {
   try {
-    await fetch(`${BASE_URL}/auth/logout`, {
+    await fetch(`${BASE_URL}/api/auth/logout`, {
       method: "POST",
       credentials: "include",
     });
@@ -92,7 +92,7 @@ function getDeviceId() {
 
 export async function accountVerify(code) {
   const response = await fetch(
-    `${BASE_URL}/auth/account-verification?code=${encodeURIComponent(code)}`,
+    `${BASE_URL}/api/auth/account-verification?code=${encodeURIComponent(code)}`,
     {
       method: "POST",
     },
@@ -109,7 +109,7 @@ export async function accountVerify(code) {
 
 export async function findAccount(email) {
   const response = await fetch(
-    `${BASE_URL}/auth/find-username/request?email=${encodeURIComponent(email)}`,
+    `${BASE_URL}/api/auth/find-username/request?email=${encodeURIComponent(email)}`,
     { method: "POST" },
   );
 
@@ -123,7 +123,7 @@ export async function findAccount(email) {
 }
 
 export async function verifyFindUsernameOtp(email, otp) {
-  const response = await fetch(`${BASE_URL}/auth/find-username/verify`, {
+  const response = await fetch(`${BASE_URL}/api/auth/find-username/verify`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -142,7 +142,7 @@ export async function verifyFindUsernameOtp(email, otp) {
 
 // find-password/request 는 @RequestBody FindPasswordRequest { username, email } 로 받습니다.
 export async function requestFindPassword(username, email) {
-  const response = await fetch(`${BASE_URL}/auth/find-password/request`, {
+  const response = await fetch(`${BASE_URL}/api/auth/find-password/request`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -161,7 +161,7 @@ export async function requestFindPassword(username, email) {
 
 // 성공 시 result.data 에 비밀번호 재설정용 resetToken이 담겨서 옵니다.
 export async function verifyFindPasswordOtp(email, otp) {
-  const response = await fetch(`${BASE_URL}/auth/find-password/verify`, {
+  const response = await fetch(`${BASE_URL}/api/auth/find-password/verify`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -183,7 +183,7 @@ export async function resetPassword(
   newPassword,
   newPasswordConfirm,
 ) {
-  const response = await fetch(`${BASE_URL}/auth/find-password/reset`, {
+  const response = await fetch(`${BASE_URL}/api/auth/find-password/reset`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

@@ -51,16 +51,16 @@ const resolvePendingRequests = (newToken) => {
   pendingRequests = [];
 };
 
-// Hàm gọi API /auth/refresh để lấy Access Token mới
+// Hàm gọi API /api/auth/refresh để lấy Access Token mới
 const callRefreshTokenAPI = async () => {
   console.time("[TokenRefresh] Thời gian refresh");
   console.log(
-    "%c[TokenRefresh] 🚀 Bắt đầu gọi POST /auth/refresh ...",
+    "%c[TokenRefresh] 🚀 Bắt đầu gọi POST /api/auth/refresh ...",
     "color: #FF9800; font-weight: bold",
   );
 
   try {
-    const response = await fetch(`${BASE_URL}/auth/refresh`, {
+    const response = await fetch(`${BASE_URL}/api/auth/refresh`, {
       method: "POST",
       credentials: "include",
     });
