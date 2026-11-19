@@ -817,7 +817,7 @@ export default function TimetableManagePage() {
                     className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white px-3 text-sm font-medium text-[#1F2A44] transition hover:border-[#1F2A44] hover:bg-[#1F2A44] hover:text-[#F7F3EA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2A44]/30"
                   >
                     <Icon.bookPlus className="h-4 w-4" />
-                    <span className="hidden sm:inline">과목 추가</span>
+                    <span className="hidden sm:inline">과목 보기</span>
                   </button>
 
                   <button

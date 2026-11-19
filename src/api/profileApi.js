@@ -1,6 +1,7 @@
+// src/api/profileApi.js
+
 import { client } from "./apolloApi.js";
 import {
-  HOME_PROFILE_QUERY,
   PROFILE_SETTING_QUERY,
   NAVBAR_PROFILE_QUERY,
 } from "../graphql-queries/profileQuery";
@@ -24,9 +25,11 @@ async function handleResponse(res) {
   return body?.data;
 }
 
-// ---- 3 query riêng theo từng nơi dùng, tránh tải field không cần thiết ----
-// Lưu ý: schema UserDashboard không có field fullName, chỉ có firstName/lastName
-// (đều required) — mỗi query đều trả 2 field này, component tự ghép lại để hiển thị.
+// ---- 2 query riêng theo từng nơi dùng, tránh tải field không cần thiết ----
+// Lưu ý: schema không có field fullName, chỉ có firstName/lastName (đều required)
+// — mỗi query đều trả 2 field này, component tự ghép lại để hiển thị.
+// Dữ liệu của HomePage (visa, topik, gpa, giờ làm thêm, môn học hôm nay)
+// nằm ở api/dashboardApi.js (fetchMyDashboard).
 
 /** AppShell (navbar) — chỉ cần firstName/lastName + avatarUrl */
 export async function fetchNavbarProfile() {
@@ -37,16 +40,7 @@ export async function fetchNavbarProfile() {
   return data.profile;
 }
 
-/** HomePage — cần thêm weeklyWorkHours để vẽ chart giờ làm thêm */
-export async function fetchHomeProfile() {
-  const { data } = await client.query({
-    query: HOME_PROFILE_QUERY,
-    fetchPolicy: "network-only",
-  });
-  return data.profile;
-}
-
-/** ProfileSettingPage — cần academicYear/certifiedUniversity, KHÔNG cần weeklyWorkHours */
+/** ProfileSettingPage — cần academicYear/certifiedUniversity */
 export async function fetchProfileSettings() {
   const { data } = await client.query({
     query: PROFILE_SETTING_QUERY,

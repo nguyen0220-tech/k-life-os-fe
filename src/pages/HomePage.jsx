@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchHomeProfile } from "../api/profileApi";
+import { fetchMyDashboard } from "../api/dashboardApi";
 import { fetchHolidays } from "../api/holidayApi";
 import { Icon } from "../components/icons";
 import WeeklyWorkHoursCard from "../components/WeeklyWorkHoursCard";
@@ -12,13 +12,15 @@ import ExpiryMeter from "../components/ExpiryMeter";
  * Page này được render qua <Outlet /> của AppShell (layout route), nên
  * KHÔNG tự bọc AppShell nữa. Navbar + sidebar trái (avatar + menu) do
  * AppShell lo. HomePage chỉ trả về:
- *   - <main>  : Lịch/Memo (+ thông tin visa/giờ làm/học vấn ở < xl)
+ *   - <main>  : 오늘의 수업 + Lịch/Memo (+ thông tin visa/giờ làm/học vấn ở < xl)
  *   - <aside> : Visa, giờ làm thêm, học vấn (>= xl)
  * Dùng Fragment để <main>/<aside> là con trực tiếp của container flex trong AppShell.
  *
- * HomePage tự gọi profileApi.fetchHomeProfile() (GraphQL) khi mount để lấy:
+ * HomePage tự gọi profileApi.fetchMyDashboard() (GraphQL `myDashboard`)
+ * khi mount để lấy trong 1 request:
  *   visa, visaExpire, topikLevel, topikExpire, gpa,
- *   weeklyWorkHours { allowedWorkMinutes, totalWorkMinutes, timeStatus }
+ *   weeklyWorkHours { allowedWorkMinutes, totalWorkMinutes, timeStatus },
+ *   todayCourses [{ id, courseName, credits, type, courseTimes[] }]
  *
  * HomePage cũng gọi fetchHolidays theo tháng đang xem để:
  *   - Tô đỏ ngày lễ trong lịch (hiện tên ngày lễ khi hover / trong danh sách dưới lịch)
@@ -56,6 +58,23 @@ const NO_TOPIK_VALUES = new Set(["UNKNOW", null, undefined]);
 function isNoTopik(level) {
   return NO_TOPIK_VALUES.has(level);
 }
+
+// Nhãn hiển thị cho enum CourseType. Chưa biết các giá trị BE trả về nên để
+// trống: giá trị không có trong map sẽ hiện nguyên chuỗi enum.
+// Ví dụ: { MAJOR: "전공", ELECTIVE: "교양" }
+const COURSE_TYPE_LABELS = {};
+
+// Nhãn thứ cho CourseTime.dayOfWeek (DayOfWeek: MONDAY..SUNDAY).
+// Giá trị không khớp sẽ hiện nguyên chuỗi BE trả về.
+const DAY_LABELS = {
+  MONDAY: "월",
+  TUESDAY: "화",
+  WEDNESDAY: "수",
+  THURSDAY: "목",
+  FRIDAY: "금",
+  SATURDAY: "토",
+  SUNDAY: "일",
+};
 
 // ---------- Helpers ----------
 // Thứ tự cột của lịch: Thứ Hai -> Chủ Nhật (cột cuối = Chủ Nhật)
@@ -108,31 +127,124 @@ function buildMonthGrid(year, month) {
   return weeks;
 }
 
+/** "09:00:00" -> "09:00" (giữ nguyên nếu đã là HH:mm) */
+function formatTime(t) {
+  return t ? String(t).slice(0, 5) : "";
+}
+
+/** Giờ bắt đầu sớm nhất của 1 môn, dùng để sắp xếp danh sách (chuỗi rỗng nếu không có). */
+function firstStartTime(course) {
+  const times = (course.courseTimes ?? [])
+    .map((t) => t.startTime)
+    .filter(Boolean)
+    .sort();
+  return times[0] ?? "";
+}
+
+// ---------- 오늘의 수업 ----------
+function TodayCoursesCard({ courses, isLoading }) {
+  const sorted = useMemo(
+    () =>
+      [...(courses ?? [])].sort((a, b) =>
+        firstStartTime(a).localeCompare(firstStartTime(b)),
+      ),
+    [courses],
+  );
+
+  return (
+    <div className="mb-5 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Icon.calendar className="h-4 w-4 text-[#6E9C8F]" />
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[#9A927C]">
+            오늘의 수업
+          </h4>
+        </div>
+        {!isLoading && (
+          <span className="rounded-full bg-[#EFE8D5] px-2.5 py-0.5 font-mono text-[11px] text-[#9A927C]">
+            {sorted.length}과목
+          </span>
+        )}
+      </div>
+
+      {isLoading ? (
+        <p className="py-4 text-center text-sm text-[#9A927C]">
+          불러오는 중...
+        </p>
+      ) : sorted.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
+          오늘은 수업이 없습니다.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {sorted.map((c) => (
+            <li
+              key={c.id}
+              className="rounded-xl border border-[#E3DAC4] bg-[#FCFAF3] px-4 py-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-serif text-base text-[#1F2A44]">
+                    {c.courseName}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#9A927C]">
+                    {c.credits}학점
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#E7F0EC] px-2 py-0.5 text-[10px] font-medium text-[#4E7C6E]">
+                  {COURSE_TYPE_LABELS[c.type] ?? c.type}
+                </span>
+              </div>
+
+              {c.courseTimes?.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {c.courseTimes.map((t) => (
+                    <span
+                      key={t.id}
+                      className="rounded-lg bg-[#F7F3EA] px-2 py-1 font-mono text-[11px] text-[#212A3B]"
+                    >
+                      {DAY_LABELS[t.dayOfWeek] ?? t.dayOfWeek}{" "}
+                      {formatTime(t.startTime)}–{formatTime(t.endTime)}
+                      {t.location && (
+                        <span className="text-[#9A927C]"> · {t.location}</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // =========================================================================
 
 export default function HomePage() {
   const today = new Date();
 
-  const [profile, setProfile] = useState(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
-  const [profileError, setProfileError] = useState(null);
+  const [dashboardData, setDashboardData] = useState(null);
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [dashboardError, setDashboardError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    setIsLoadingProfile(true);
-    setProfileError(null);
+    setIsLoadingDashboard(true);
+    setDashboardError(null);
 
-    fetchHomeProfile()
+    fetchMyDashboard()
       .then((data) => {
-        if (!cancelled) setProfile(data);
+        if (!cancelled) setDashboardData(data);
       })
       .catch((err) => {
         if (!cancelled)
-          setProfileError(err.message ?? "정보를 불러오지 못했습니다");
+          setDashboardError(err.message ?? "정보를 불러오지 못했습니다");
       })
       .finally(() => {
-        if (!cancelled) setIsLoadingProfile(false);
+        if (!cancelled) setIsLoadingDashboard(false);
       });
 
     return () => {
@@ -140,7 +252,7 @@ export default function HomePage() {
     };
   }, []);
 
-  const user = profile ?? {};
+  const dashboard = dashboardData ?? {};
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
@@ -214,9 +326,9 @@ export default function HomePage() {
     setDraftMemo("");
   }
 
-  const isLanguageVisa = LANGUAGE_VISAS.has(user.visa);
+  const isLanguageVisa = LANGUAGE_VISAS.has(dashboard.visa);
   const selectedHolidayName = holidayMap.get(selectedKey);
-  const hasTopik = !isNoTopik(user.topikLevel);
+  const hasTopik = !isNoTopik(dashboard.topikLevel);
 
   // ---------------------------------------------------------------------
   // Khối thông tin 비자/근무시간/학업정보 — dùng chung cho bản desktop
@@ -236,9 +348,11 @@ export default function HomePage() {
 
           <div className="flex items-center justify-between">
             <span className="font-serif text-base text-[#1F2A44]">
-              {isLoadingProfile
+              {isLoadingDashboard
                 ? "불러오는 중..."
-                : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
+                : (VISA_LABELS[dashboard.visa] ??
+                  dashboard.visa ??
+                  "데이터 없음")}
             </span>
             {isLanguageVisa && (
               <span className="rounded-full bg-[#E7F0EC] px-2 py-0.5 text-[10px] font-medium text-[#4E7C6E]">
@@ -247,13 +361,13 @@ export default function HomePage() {
             )}
           </div>
 
-          <ExpiryMeter label="비자 만료일" expireDate={user.visaExpire} />
+          <ExpiryMeter label="비자 만료일" expireDate={dashboard.visaExpire} />
         </div>
 
         {/* --- Weekly work hours (chart) --- */}
         <WeeklyWorkHoursCard
-          data={user.weeklyWorkHours}
-          isLoading={isLoadingProfile}
+          data={dashboard.weeklyWorkHours}
+          isLoading={isLoadingDashboard}
         />
 
         {/* --- TOPIK & GPA info --- */}
@@ -274,18 +388,18 @@ export default function HomePage() {
                   : "font-serif text-sm text-[#9A927C]"
               }
             >
-              {isLoadingProfile
+              {isLoadingDashboard
                 ? "불러오는 중..."
                 : hasTopik
-                  ? (TOPIK_LABELS[user.topikLevel] ?? user.topikLevel)
+                  ? (TOPIK_LABELS[dashboard.topikLevel] ?? dashboard.topikLevel)
                   : "없음"}
             </span>
           </div>
 
-          {hasTopik && user.topikExpire && (
+          {hasTopik && dashboard.topikExpire && (
             <ExpiryMeter
               label="자격 만료일"
-              expireDate={user.topikExpire}
+              expireDate={dashboard.topikExpire}
               windowDays={730}
             />
           )}
@@ -293,7 +407,7 @@ export default function HomePage() {
           <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
             <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
             <span className="font-serif text-2xl text-[#1F2A44]">
-              {user.gpa?.toFixed(2) ?? "—"}
+              {dashboard.gpa?.toFixed(2) ?? "—"}
             </span>
           </div>
         </div>
@@ -310,13 +424,19 @@ export default function HomePage() {
 
   return (
     <>
-      {/* ============ CENTER: 개인 일정 / 메모 ============ */}
+      {/* ============ CENTER: 오늘의 수업 + 개인 일정 / 메모 ============ */}
       <main className="min-w-0 flex-1">
-        {profileError && (
+        {dashboardError && (
           <div className="mb-4 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
-            {profileError}
+            {dashboardError}
           </div>
         )}
+
+        {/* --- 오늘의 수업 --- */}
+        <TodayCoursesCard
+          courses={dashboard.todayCourses}
+          isLoading={isLoadingDashboard}
+        />
 
         <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
           {/* Calendar header */}

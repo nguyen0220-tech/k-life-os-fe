@@ -1,33 +1,6 @@
+// graphql-queries/profileQuery.js
+
 import { gql } from "@apollo/client";
-
-/**
- * Dùng cho HomePage: cần weeklyWorkHours để vẽ vòng tròn giờ làm thêm,
- * KHÔNG cần academicYear / certifiedUniversity (chỉ ProfileSettingPage dùng).
- *
- * Schema UserDashboard KHÔNG có field fullName — chỉ có firstName/lastName
- * (đều required), nên phải query cả 2 rồi tự ghép ở phía component.
- */
-export const HOME_PROFILE_QUERY = gql`
-  query {
-    profile {
-      firstName
-      lastName
-      visa
-      visaExpire
-      topikLevel
-      topikExpire
-      gpa
-
-      avatarUrl
-
-      weeklyWorkHours {
-        allowedWorkMinutes
-        totalWorkMinutes
-        timeStatus
-      }
-    }
-  }
-`;
 
 /**
  * Dùng cho ProfileSettingPage: cần academicYear / certifiedUniversity để hiển thị
@@ -50,8 +23,6 @@ export const PROFILE_SETTING_QUERY = gql`
       gpa
       academicYear
       certifiedUniversity
-
-      avatarUrl
     }
   }
 `;
