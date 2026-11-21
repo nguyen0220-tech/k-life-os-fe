@@ -5,6 +5,7 @@ import { Icon } from "../components/icons";
 import {
   addCourseToTimetable,
   createTimetable,
+  deleteCourse,
   deleteTimetable,
   fetchTimetables,
   SEMESTERS,
@@ -21,14 +22,16 @@ import {
  *      -> `createTimetable` (POST /timetable).
  *   2) Danh sách học kỳ đã đăng ký: `fetchTimetables` (GraphQL `timetables`,
  *      kèm `courses { courseTimes }`). Mỗi dòng có 2 nút:
- *        - "과목 추가": mở hộp thoại môn học của học kỳ đó.
+ *        - "과목 보기": mở hộp thoại môn học của học kỳ đó.
  *        - thùng rác: mở hộp thoại xác nhận -> `deleteTimetable`.
  *   3) Hộp thoại môn học (của một học kỳ):
  *      - Phía trên: danh sách môn ĐÃ CÓ (tên môn, tín chỉ, loại lớp,
- *        thứ / giờ / phòng học của từng buổi).
+ *        thứ / giờ / phòng học của từng buổi). Mỗi môn có nút thùng rác:
+ *        bấm -> hiện thanh xác nhận ngay trong môn đó -> `deleteCourse`
+ *        (DELETE /timetables/courses/{courseId}).
  *      - Phía dưới: form thêm môn mới (tên môn, tín chỉ, ONLINE/OFFLINE,
  *        danh sách giờ học có thể thêm / xóa từng dòng).
- *      - Thêm xong modal vẫn mở, danh sách tự cập nhật để thêm tiếp.
+ *      - Thêm / xóa xong modal vẫn mở, danh sách tự cập nhật.
  *      - ONLINE: ô 강의실 bị khóa và tự điền "온라인".
  *      - Chỉ được "시간 추가" khi dòng giờ học cuối đã nhập đủ & hợp lệ.
  *
@@ -225,8 +228,21 @@ function Modal({
   );
 }
 
-// Danh sách môn học đã có trong học kỳ (hiện trong modal thêm môn)
-function ExistingCourses({ courses }) {
+// Danh sách môn học đã có trong học kỳ (hiện trong modal) + xóa từng môn
+//   confirmId : id môn đang hiện thanh xác nhận xóa
+//   deletingId: id môn đang được xóa (gọi API)
+//   busy      : đang có thao tác khác (thêm / xóa môn) -> khóa các nút xóa
+//   notice    : { type: "success" | "error", text } thông báo kết quả xóa
+function ExistingCourses({
+  courses,
+  confirmId,
+  deletingId,
+  busy,
+  notice,
+  onAskDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}) {
   const list = (courses ?? []).filter(Boolean);
 
   return (
@@ -239,57 +255,124 @@ function ExistingCourses({ courses }) {
         </span>
       </p>
 
+      {notice && (
+        <p
+          role={notice.type === "error" ? "alert" : "status"}
+          className={`mb-2 flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${
+            notice.type === "error"
+              ? "bg-[#F6E1D8] text-[#8A3318]"
+              : "bg-[#DDEBE6] text-[#2F5A4E]"
+          }`}
+        >
+          {notice.type === "error" ? (
+            <Icon.alert className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <Icon.check className="mt-0.5 h-4 w-4 shrink-0" />
+          )}
+          <span>{notice.text}</span>
+        </p>
+      )}
+
       {list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-[#E3DAC4] bg-white/60 px-3 py-4 text-center text-xs text-[#9A927C]">
           아직 등록된 과목이 없습니다.
         </p>
       ) : (
         <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
-          {list.map((c) => (
-            <li
-              key={c.id}
-              className="rounded-xl border border-[#E3DAC4] bg-white p-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-[#1F2A44]">
-                  {c.courseName}
-                </p>
-                <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[11px] font-medium text-[#5E573F]">
-                  {c.credits}학점
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                    c.type === "ONLINE"
-                      ? "bg-[#DDEBE6] text-[#2F5A4E]"
-                      : "bg-[#E6E9F2] text-[#1F2A44]"
-                  }`}
-                >
-                  {c.type === "ONLINE" ? "온라인" : "대면"}
-                </span>
-              </div>
+          {list.map((c) => {
+            const isConfirming = confirmId === c.id;
+            const isDeleting = deletingId === c.id;
+            return (
+              <li
+                key={c.id}
+                className="rounded-xl border border-[#E3DAC4] bg-white p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-[#1F2A44]">
+                      {c.courseName}
+                    </p>
+                    <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[11px] font-medium text-[#5E573F]">
+                      {c.credits}학점
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        c.type === "ONLINE"
+                          ? "bg-[#DDEBE6] text-[#2F5A4E]"
+                          : "bg-[#E6E9F2] text-[#1F2A44]"
+                      }`}
+                    >
+                      {c.type === "ONLINE" ? "온라인" : "대면"}
+                    </span>
+                  </div>
 
-              <ul className="mt-2 space-y-1">
-                {sortCourseTimes(c.courseTimes).map((t) => (
-                  <li
-                    key={t.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#3C4557]"
+                  <button
+                    type="button"
+                    onClick={() => onAskDelete(c.id)}
+                    disabled={busy || isConfirming}
+                    aria-label={`${c.courseName} 과목 삭제`}
+                    title="과목 삭제"
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#9A927C] transition hover:bg-[#F6E1D8] hover:text-[#C1502E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C1502E]/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#9A927C]"
                   >
-                    <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1F2A44] text-[11px] font-semibold text-[#F7F3EA]">
-                      {dayShort(t.dayOfWeek)}
-                    </span>
-                    <span className="flex items-center gap-1 font-mono">
-                      <Icon.clock className="h-3 w-3 text-[#9A927C]" />
-                      {formatTime(t.startTime)} – {formatTime(t.endTime)}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Icon.mapPin className="h-3 w-3 text-[#9A927C]" />
-                      {t.location}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
+                    <Icon.trash className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <ul className="mt-2 space-y-1">
+                  {sortCourseTimes(c.courseTimes).map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#3C4557]"
+                    >
+                      <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1F2A44] text-[11px] font-semibold text-[#F7F3EA]">
+                        {dayShort(t.dayOfWeek)}
+                      </span>
+                      <span className="flex items-center gap-1 font-mono">
+                        <Icon.clock className="h-3 w-3 text-[#9A927C]" />
+                        {formatTime(t.startTime)} – {formatTime(t.endTime)}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Icon.mapPin className="h-3 w-3 text-[#9A927C]" />
+                        {t.location}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Thanh xác nhận xóa ngay trong môn học */}
+                {isConfirming && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F6E1D8] px-3 py-2">
+                    <p className="text-xs text-[#8A3318]">
+                      이 과목을 삭제할까요? 삭제한 후에는 되돌릴 수 없습니다.
+                    </p>
+                    <div className="flex shrink-0 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={onCancelDelete}
+                        disabled={isDeleting}
+                        className="flex h-8 items-center rounded-full border border-[#E3DAC4] bg-white px-3 text-xs font-medium text-[#1F2A44] transition hover:bg-[#EFE8D5] disabled:opacity-60"
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onConfirmDelete(c)}
+                        disabled={isDeleting}
+                        className="flex h-8 items-center gap-1.5 rounded-full bg-[#C1502E] px-3 text-xs font-medium text-white transition hover:bg-[#A8431F] disabled:opacity-60"
+                      >
+                        {isDeleting ? (
+                          <Icon.spinner className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Icon.trash className="h-3.5 w-3.5" />
+                        )}
+                        {isDeleting ? "삭제 중..." : "삭제"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -324,6 +407,11 @@ export default function TimetableManagePage() {
   const [isAddingCourse, setIsAddingCourse] = useState(false);
   const [courseError, setCourseError] = useState(null);
   const [courseSuccess, setCourseSuccess] = useState(null);
+
+  // Xóa môn học: môn đang chờ xác nhận, môn đang xóa, thông báo kết quả
+  const [confirmCourseId, setConfirmCourseId] = useState(null);
+  const [deletingCourseId, setDeletingCourseId] = useState(null);
+  const [courseListNotice, setCourseListNotice] = useState(null);
 
   const courseTarget = useMemo(
     () => semesters.find((s) => s.id === courseTargetId) ?? null,
@@ -396,6 +484,13 @@ export default function TimetableManagePage() {
     return () => clearTimeout(t);
   }, [courseSuccess]);
 
+  // Tự ẩn thông báo xóa môn trong danh sách sau 4 giây
+  useEffect(() => {
+    if (!courseListNotice) return;
+    const t = setTimeout(() => setCourseListNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [courseListNotice]);
+
   const setField = (key) => (e) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -465,6 +560,8 @@ export default function TimetableManagePage() {
   const openCourse = (semester) => {
     setCourseError(null);
     setCourseSuccess(null);
+    setCourseListNotice(null);
+    setConfirmCourseId(null);
     setCourseForm(emptyCourseForm());
     setCourseTargetId(semester.id);
   };
@@ -473,6 +570,8 @@ export default function TimetableManagePage() {
     setCourseTargetId(null);
     setCourseError(null);
     setCourseSuccess(null);
+    setCourseListNotice(null);
+    setConfirmCourseId(null);
   }, []);
 
   const setCourseField = (key) => (e) =>
@@ -531,6 +630,8 @@ export default function TimetableManagePage() {
     if (!courseTarget) return;
     setCourseError(null);
     setCourseSuccess(null);
+    setCourseListNotice(null);
+    setConfirmCourseId(null);
 
     const problem = validateCourse(courseForm);
     if (problem) {
@@ -566,12 +667,46 @@ export default function TimetableManagePage() {
     }
   };
 
+  // ---------------- Xóa môn học ----------------
+  const askDeleteCourse = (courseId) => {
+    setCourseListNotice(null);
+    setConfirmCourseId(courseId);
+  };
+
+  const cancelDeleteCourse = () => setConfirmCourseId(null);
+
+  const handleDeleteCourse = async (course) => {
+    setCourseListNotice(null);
+    setDeletingCourseId(course.id);
+    try {
+      const message = await deleteCourse(course.id);
+      setConfirmCourseId(null);
+      setCourseListNotice({
+        type: "success",
+        text:
+          typeof message === "string" && message
+            ? message
+            : `'${course.courseName}' 과목이 삭제되었습니다.`,
+      });
+      await fetchSemesters({ silent: true }); // cập nhật danh sách môn trong modal
+    } catch (err) {
+      setCourseListNotice({
+        type: "error",
+        text: err.message ?? "과목을 삭제하지 못했습니다",
+      });
+    } finally {
+      setDeletingCourseId(null);
+    }
+  };
+
   const isOnlineCourse = courseForm.type === "ONLINE";
   const canAddTime = isTimeRowReady(
     courseForm.courseTimes,
     courseForm.courseTimes.length - 1,
     courseForm.type,
   );
+  // Đang thêm hoặc xóa môn -> khóa modal & các nút liên quan
+  const courseBusy = isAddingCourse || deletingCourseId !== null;
 
   return (
     <main className="min-w-0 flex-1 space-y-4 sm:space-y-5">
@@ -812,8 +947,8 @@ export default function TimetableManagePage() {
                   <button
                     type="button"
                     onClick={() => openCourse(s)}
-                    aria-label={`${s.year}학년도 ${semesterLabel(s.semester)}에 과목 추가`}
-                    title="과목 추가"
+                    aria-label={`${s.year}학년도 ${semesterLabel(s.semester)} 과목 보기`}
+                    title="과목 보기"
                     className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white px-3 text-sm font-medium text-[#1F2A44] transition hover:border-[#1F2A44] hover:bg-[#1F2A44] hover:text-[#F7F3EA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2A44]/30"
                   >
                     <Icon.bookPlus className="h-4 w-4" />
@@ -836,11 +971,11 @@ export default function TimetableManagePage() {
         )}
       </section>
 
-      {/* ---------- Hộp thoại môn học (danh sách có sẵn + thêm mới) ---------- */}
+      {/* ---------- Hộp thoại môn học (danh sách có sẵn + xóa + thêm mới) ---------- */}
       {courseTarget && (
         <Modal
           onClose={closeCourse}
-          locked={isAddingCourse}
+          locked={courseBusy}
           labelledBy="add-course-title"
           maxWidth="max-w-2xl"
         >
@@ -854,7 +989,7 @@ export default function TimetableManagePage() {
                   id="add-course-title"
                   className="text-base font-semibold text-[#1F2A44]"
                 >
-                  과목 추가
+                  과목 관리
                 </h2>
                 <p className="flex items-center gap-1.5 text-xs text-[#9A927C]">
                   <Icon.graduationCap className="h-3.5 w-3.5 shrink-0" />
@@ -866,7 +1001,7 @@ export default function TimetableManagePage() {
             <button
               type="button"
               onClick={closeCourse}
-              disabled={isAddingCourse}
+              disabled={courseBusy}
               aria-label="닫기"
               className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#9A927C] transition hover:bg-[#EFE8D5] hover:text-[#1F2A44] disabled:opacity-60"
             >
@@ -874,9 +1009,18 @@ export default function TimetableManagePage() {
             </button>
           </div>
 
-          {/* Môn đã có: tên môn, thứ, giờ, phòng học */}
+          {/* Môn đã có: tên môn, thứ, giờ, phòng học + nút xóa */}
           <div className="mb-4">
-            <ExistingCourses courses={courseTarget.courses} />
+            <ExistingCourses
+              courses={courseTarget.courses}
+              confirmId={confirmCourseId}
+              deletingId={deletingCourseId}
+              busy={courseBusy}
+              notice={courseListNotice}
+              onAskDelete={askDeleteCourse}
+              onCancelDelete={cancelDeleteCourse}
+              onConfirmDelete={handleDeleteCourse}
+            />
           </div>
 
           <div className="mb-4 border-t border-[#E3DAC4]" />
@@ -894,7 +1038,7 @@ export default function TimetableManagePage() {
                   type="text"
                   value={courseForm.courseName}
                   onChange={setCourseField("courseName")}
-                  disabled={isAddingCourse}
+                  disabled={courseBusy}
                   placeholder="예: 자료구조"
                   autoFocus
                   className={FIELD_CLASS}
@@ -910,7 +1054,7 @@ export default function TimetableManagePage() {
                   step={1}
                   value={courseForm.credits}
                   onChange={setCourseField("credits")}
-                  disabled={isAddingCourse}
+                  disabled={courseBusy}
                   className={FIELD_CLASS}
                 />
               </label>
@@ -933,7 +1077,7 @@ export default function TimetableManagePage() {
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      disabled={isAddingCourse}
+                      disabled={courseBusy}
                       onClick={() => setCourseType(t.value)}
                       className={`flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-medium transition disabled:opacity-60 ${
                         active
@@ -962,7 +1106,7 @@ export default function TimetableManagePage() {
                 <button
                   type="button"
                   onClick={addTimeRow}
-                  disabled={isAddingCourse || !canAddTime}
+                  disabled={courseBusy || !canAddTime}
                   title={
                     canAddTime
                       ? "수업 시간 추가"
@@ -998,7 +1142,7 @@ export default function TimetableManagePage() {
                         type="button"
                         onClick={() => removeTimeRow(t.uid)}
                         disabled={
-                          isAddingCourse || courseForm.courseTimes.length <= 1
+                          courseBusy || courseForm.courseTimes.length <= 1
                         }
                         aria-label={`${idx + 1}번째 수업 시간 삭제`}
                         title={
@@ -1023,7 +1167,7 @@ export default function TimetableManagePage() {
                           onChange={(e) =>
                             updateTimeRow(t.uid, "dayOfWeek", e.target.value)
                           }
-                          disabled={isAddingCourse}
+                          disabled={courseBusy}
                           className={SMALL_FIELD_CLASS}
                         >
                           {DAYS.map((d) => (
@@ -1044,7 +1188,7 @@ export default function TimetableManagePage() {
                           onChange={(e) =>
                             updateTimeRow(t.uid, "start", e.target.value)
                           }
-                          disabled={isAddingCourse}
+                          disabled={courseBusy}
                           className={SMALL_FIELD_CLASS}
                         />
                       </label>
@@ -1060,7 +1204,7 @@ export default function TimetableManagePage() {
                           onChange={(e) =>
                             updateTimeRow(t.uid, "end", e.target.value)
                           }
-                          disabled={isAddingCourse}
+                          disabled={courseBusy}
                           className={SMALL_FIELD_CLASS}
                         />
                       </label>
@@ -1081,7 +1225,7 @@ export default function TimetableManagePage() {
                         onChange={(e) =>
                           updateTimeRow(t.uid, "location", e.target.value)
                         }
-                        disabled={isAddingCourse || isOnlineCourse}
+                        disabled={courseBusy || isOnlineCourse}
                         placeholder={
                           isOnlineCourse
                             ? ONLINE_LOCATION
@@ -1123,7 +1267,7 @@ export default function TimetableManagePage() {
               <button
                 type="button"
                 onClick={closeCourse}
-                disabled={isAddingCourse}
+                disabled={courseBusy}
                 className="flex h-9 items-center gap-1.5 rounded-full border border-[#E3DAC4] bg-white px-4 text-sm font-medium text-[#1F2A44] transition hover:bg-[#EFE8D5] disabled:opacity-60"
               >
                 <Icon.close className="h-4 w-4" />
@@ -1131,7 +1275,7 @@ export default function TimetableManagePage() {
               </button>
               <button
                 type="submit"
-                disabled={isAddingCourse}
+                disabled={courseBusy}
                 className="flex h-9 items-center gap-2 rounded-full bg-[#1F2A44] px-4 text-sm font-medium text-[#F7F3EA] transition hover:opacity-90 disabled:opacity-60"
               >
                 {isAddingCourse ? (

@@ -259,11 +259,6 @@ export default function TimetablePage() {
   const last = weekDays[weekDays.length - 1].date;
   const rangeLabel = `${first.getFullYear()}.${pad(first.getMonth() + 1)}.${pad(first.getDate())} – ${pad(last.getMonth() + 1)}.${pad(last.getDate())}`;
 
-  const todayValue = ALL_DAYS.find((d) => d.jsDay === now.getDay())?.value;
-  const todaySessions = useMemo(
-    () => sessions.filter((s) => s.day === todayValue).sort(byStartTime),
-    [sessions, todayValue],
-  );
   const activeDaySessions = useMemo(
     () => sessions.filter((s) => s.day === currentDay).sort(byStartTime),
     [sessions, currentDay],
@@ -378,53 +373,6 @@ export default function TimetablePage() {
           </div>
         </section>
       )}
-
-      {/* ---------- Today's classes ---------- */}
-      <section className="rounded-2xl border border-[#E3DAC4] bg-white/70 p-4 sm:p-5">
-        <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
-          <Icon.today className="h-4 w-4" />
-          오늘의 수업
-        </p>
-        {isLoading ? (
-          <p className="flex items-center gap-2 text-sm text-[#9A927C]">
-            <Icon.spinner className="h-4 w-4 animate-spin text-[#6E9C8F]" />
-            불러오는 중...
-          </p>
-        ) : error ? (
-          <p className="text-sm text-[#9A927C]">
-            수업 정보를 불러오지 못했습니다.
-          </p>
-        ) : todaySessions.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-[#9A927C]">
-            <Icon.coffee className="h-4 w-4" />
-            오늘은 수업이 없습니다.
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {todaySessions.map((s) => {
-              const color = colorOf(s.courseId);
-              return (
-                <li key={s.id} className="max-w-full">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(s.id);
-                      setActiveDay(s.day);
-                    }}
-                    className={`flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${color.bg} ${color.border} ${color.text}`}
-                  >
-                    <Icon.clock className="h-3.5 w-3.5 shrink-0" />
-                    <span className="shrink-0 font-mono text-xs">
-                      {s.startTime}–{s.endTime}
-                    </span>
-                    <span className="truncate font-medium">{s.name}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
 
       {/* ---------- Timetable ---------- */}
       <section className="rounded-2xl border border-[#E3DAC4] bg-white/70 p-3 sm:p-5">

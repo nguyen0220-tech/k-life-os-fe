@@ -7,6 +7,7 @@ import {
   Observable,
   ApolloLink,
   ServerError,
+  CombinedGraphQLErrors,
 } from "@apollo/client";
 import { ErrorLink } from "@apollo/client/link/error";
 
@@ -95,7 +96,7 @@ const callRefreshTokenAPI = async () => {
   }
 };
 
-// 2. ErrorLink: bắt lỗi 401 khi token hết hạn (Apollo Client 4 API)
+// 2. ErrorLink: bắt lỗi Unauthorized khi token hết hạn / chưa đăng nhập (Apollo Client 4 API)
 const errorLink = new ErrorLink(({ error, operation, forward }) => {
   console.groupCollapsed(
     `%c[ErrorLink] ⚠️ Bắt được lỗi cho operation "${operation.operationName || "anonymous"}"`,
@@ -103,25 +104,39 @@ const errorLink = new ErrorLink(({ error, operation, forward }) => {
   );
   console.log("Loại lỗi:", error?.constructor?.name);
   console.log("Chi tiết lỗi:", error);
-  if (error instanceof ServerError) {
+  if (ServerError.is(error)) {
     console.log("statusCode:", error.statusCode);
     console.log("bodyText:", error.bodyText);
   }
+  if (CombinedGraphQLErrors.is(error)) {
+    console.log("graphQLErrors:", error.errors);
+  }
   console.groupEnd();
 
-  const isUnauthorized =
-    error instanceof ServerError && error.statusCode === 401;
+  // Bắt cả 2 trường hợp:
+  //  - HTTP 401 (ServerError)
+  //  - HTTP 200 nhưng body GraphQL có errors[].extensions.classification = "UNAUTHORIZED"
+  const isHttp401 = ServerError.is(error) && error.statusCode === 401;
+  const isGraphQLUnauthorized =
+    CombinedGraphQLErrors.is(error) &&
+    error.errors.some(
+      (e) =>
+        e.extensions?.classification === "UNAUTHORIZED" ||
+        e.message === "Unauthorized",
+    );
+
+  const isUnauthorized = isHttp401 || isGraphQLUnauthorized;
 
   if (!isUnauthorized) {
     console.log(
-      "%c[ErrorLink] ➡️ Không phải lỗi 401, bỏ qua, để lỗi đi tiếp bình thường.",
+      "%c[ErrorLink] ➡️ Không phải lỗi Unauthorized, bỏ qua, để lỗi đi tiếp bình thường.",
       "color: #999",
     );
     return; // để lỗi truyền tiếp bình thường
   }
 
   console.log(
-    "%c[ErrorLink] 🛑 Token hết hạn (401). Bắt đầu luồng refresh token...",
+    "%c[ErrorLink] 🛑 Unauthorized (token hết hạn hoặc chưa đăng nhập). Bắt đầu luồng refresh token...",
     "color: #E91E63; font-weight: bold",
   );
 
@@ -219,7 +234,10 @@ const errorLink = new ErrorLink(({ error, operation, forward }) => {
 
         localStorage.removeItem("accessToken");
         localStorage.removeItem("username");
-        window.location.href = "/login";
+        // Tránh redirect lặp nếu đang ở trang login
+        if (window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
 
         observer.error(refreshError);
       });

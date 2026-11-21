@@ -13,7 +13,7 @@ export const MENU_ITEMS = [
   { key: "jobs", label: "일자리", icon: Icon.briefcase, href: "/jobs" },
   {
     key: "schedule",
-    label: "수업 시간표",
+    label: "내 수업",
     icon: Icon.calendar,
     href: "/timetable",
   },

@@ -2,7 +2,7 @@
 //
 // Cùng cấu trúc với profileApi.js:
 //   - Truy vấn dữ liệu (đọc): qua Apollo (client.query).
-//   - Thao tác ghi (tạo / xóa / thêm môn): qua fetch REST + authHeaders + handleResponse.
+//   - Thao tác ghi (tạo / xóa / thêm môn / xóa môn): qua fetch REST + authHeaders + handleResponse.
 
 import { client } from "./apolloApi.js";
 import {
@@ -144,4 +144,22 @@ export async function addCourseToTimetable(
   );
 
   return handleResponse(res);
+}
+
+/**
+ * Xóa một môn học.
+ * BE: DELETE /api/timetables/courses/{courseId}
+ *   - @AuthenticationPrincipal Long userId -> lấy từ JWT (FE không cần gửi)
+ * Response: ApiResponse<String> -> trả về message
+ */
+export async function deleteCourse(courseId) {
+  const res = await fetch(
+    `${API_BASE_URL}/api/timetables/courses/${courseId}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(),
+    },
+  );
+
+  return handleResponse(res); // -> string message
 }

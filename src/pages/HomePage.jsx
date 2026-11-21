@@ -1,3 +1,5 @@
+// src/pages/HomePage.jsx
+
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchMyDashboard } from "../api/dashboardApi";
@@ -7,8 +9,6 @@ import WeeklyWorkHoursCard from "../components/WeeklyWorkHoursCard";
 import ExpiryMeter from "../components/ExpiryMeter";
 
 /**
- * HomePage.jsx
- * -----------------------------------------------------------------------
  * Page này được render qua <Outlet /> của AppShell (layout route), nên
  * KHÔNG tự bọc AppShell nữa. Navbar + sidebar trái (avatar + menu) do
  * AppShell lo. HomePage chỉ trả về:
@@ -160,11 +160,14 @@ function TodayCoursesCard({ courses, isLoading }) {
             오늘의 수업
           </h4>
         </div>
-        {!isLoading && (
-          <span className="rounded-full bg-[#EFE8D5] px-2.5 py-0.5 font-mono text-[11px] text-[#9A927C]">
-            {sorted.length}과목
-          </span>
-        )}
+        <Link
+          to="/timetable"
+          title="시간표"
+          aria-label="시간표로 이동"
+          className="grid h-8 w-8 place-items-center rounded-full border border-[#E3DAC4] text-[#6E9C8F] transition hover:bg-[#EFE8D5]"
+        >
+          <Icon.calendarPlus className="h-4 w-4" />
+        </Link>
       </div>
 
       {isLoading ? (
