@@ -28,8 +28,12 @@ import { fetchHolidays } from "../api/holidayApi";
  *   - 공휴일 표시
  *   - 앞/뒤 달 날짜는 흐리게(opacity) 표시
  *   - 근무 기록이 있는 날짜: 셀에 시간(H:MM)/금액 표시, 클릭 시 하단에 상세
- *     · 각 기록마다 수정/삭제 가능
+ *     · 각 기록마다 복사/수정/삭제 가능
  *   - 근무 기록이 없는 날짜: 클릭 시 근무 시간 입력 폼(POST /working/record)
+ *   - 복사/붙여넣기: 기록의 "복사"를 누르면 그 근무가 클립보드(state)에 저장되고,
+ *     다른 날짜를 선택하면 "붙여넣기" 버튼이 나타난다.
+ *     · 하루에 한 근무만 존재하므로, 기록이 없는 날짜 → 새로 생성(create)
+ *       이미 기록이 있는 날짜 → 기존 기록을 덮어쓰기(update)
  * -----------------------------------------------------------------------
  */
 
@@ -388,6 +392,12 @@ export default function WorkStartPage() {
   const [deletingRecordId, setDeletingRecordId] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
 
+  // --- 복사/붙여넣기 ---
+  // 복사한 근무의 스냅샷 (날짜를 바꿔도 유지된다)
+  const [copiedRecord, setCopiedRecord] = useState(null);
+  const [isPasting, setIsPasting] = useState(false);
+  const [pasteError, setPasteError] = useState(null);
+
   const isEditing = editingRecordId !== null;
 
   const yearMonth = useMemo(() => toYearMonthString(viewDate), [viewDate]);
@@ -416,12 +426,13 @@ export default function WorkStartPage() {
     };
   }, [yearMonth]);
 
-  // 날짜를 바꾸면 입력 폼 상태 초기화
+  // 날짜를 바꾸면 입력 폼 상태 초기화 (copiedRecord는 유지)
   useEffect(() => {
     setForm(EMPTY_FORM);
     setFormError(null);
     setSavedMessage(null);
     setDeleteError(null);
+    setPasteError(null);
     setShowForm(false);
     setEditingRecordId(null);
   }, [selectedDate]);
@@ -474,6 +485,13 @@ export default function WorkStartPage() {
     { totalMinutes: 0, wage: 0 },
   );
 
+  // 하루에 한 근무만 존재 → 선택한 날짜의 기존 기록(있으면 붙여넣기 시 덮어쓰기 대상)
+  const existingRecord = selectedRecords[0] ?? null;
+  // 복사한 기록 자신이 있는 날짜에는 붙여넣기 버튼을 숨긴다 (같은 내용이라 의미 없음)
+  const isSourceOfCopy =
+    Boolean(copiedRecord) && existingRecord?.id === copiedRecord.id;
+  const canPaste = Boolean(copiedRecord) && !showForm && !isSourceOfCopy;
+
   function goToMonth(offset) {
     setViewDate(
       (prev) => new Date(prev.getFullYear(), prev.getMonth() + offset, 1),
@@ -524,6 +542,73 @@ export default function WorkStartPage() {
     setFormError(null);
   }
 
+  /** 근무 기록 복사 — 붙여넣기에 필요한 값만 스냅샷으로 보관 */
+  function handleCopy(record) {
+    setCopiedRecord({
+      id: record.id,
+      startTime: record.startTime,
+      endTime: record.endTime,
+      breakStartTime: record.breakStartTime,
+      breakEndTime: record.breakEndTime,
+      overtimeMinutes: record.overtimeMinutes ?? 0,
+      note: record.note ?? null,
+    });
+    setSavedMessage(null);
+    setPasteError(null);
+  }
+
+  function clearCopied() {
+    setCopiedRecord(null);
+    setPasteError(null);
+  }
+
+  /**
+   * 붙여넣기 — 선택한 날짜에
+   *  - 기록이 없으면 새로 생성(create)
+   *  - 이미 기록이 있으면(하루 한 근무) 확인 후 덮어쓰기(update)
+   */
+  async function handlePaste() {
+    if (!copiedRecord) return;
+    setPasteError(null);
+    setSavedMessage(null);
+
+    if (existingRecord) {
+      const ok = window.confirm(
+        `${selectedDate.getMonth() + 1}월 ${selectedDate.getDate()}일에 이미 근무 기록이 있습니다. 복사한 근무로 덮어쓸까요?`,
+      );
+      if (!ok) return;
+    }
+
+    const payload = {
+      startTime: toLocalTimeString(copiedRecord.startTime),
+      endTime: toLocalTimeString(copiedRecord.endTime),
+      breakStartTime: toLocalTimeString(copiedRecord.breakStartTime),
+      breakEndTime: toLocalTimeString(copiedRecord.breakEndTime),
+      overtimeMinutes: Number(copiedRecord.overtimeMinutes || 0),
+      note: copiedRecord.note || null,
+    };
+
+    setIsPasting(true);
+    try {
+      if (existingRecord) {
+        await updateWorkRecord(existingRecord.id, payload);
+        setSavedMessage("복사한 근무로 덮어썼습니다.");
+      } else {
+        await createWorkRecord({
+          ...payload,
+          workingContractId: id,
+          workingDay: toLocalDateString(selectedDate),
+        });
+        setSavedMessage("근무 기록을 붙여넣었습니다.");
+      }
+      await refreshContract();
+    } catch (err) {
+      setPasteError(err.message ?? "붙여넣기에 실패했습니다.");
+    } finally {
+      setIsPasting(false);
+    }
+  }
+
   async function handleDelete(record) {
     setDeleteError(null);
     const ok = window.confirm(
@@ -535,6 +620,7 @@ export default function WorkStartPage() {
     try {
       await deleteWorkRecord(record.id);
       if (editingRecordId === record.id) cancelForm();
+      // 삭제한 기록이 복사된 기록이어도 스냅샷은 그대로 붙여넣기 가능
       await refreshContract();
       setSavedMessage("근무 기록을 삭제했습니다.");
     } catch (err) {
@@ -866,33 +952,89 @@ export default function WorkStartPage() {
                 )}
               </div>
 
-              {hasSelectedRecords ? (
-                <span className="flex items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
-                  <Icon.won className="h-4 w-4 text-[#D89B4A]" />
-                  {KRW.format(selectedDaySummary.wage)}원
-                </span>
-              ) : (
-                !showForm && (
+              <div className="flex items-center gap-2">
+                {/* 붙여넣기: 복사한 근무가 있고, 폼이 닫혀 있고, 원본 날짜가 아닐 때 */}
+                {canPaste && (
                   <button
-                    onClick={startCreate}
-                    className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                    type="button"
+                    onClick={handlePaste}
+                    disabled={isPasting}
+                    title={
+                      existingRecord
+                        ? "이 날짜의 기존 근무를 덮어씁니다"
+                        : "복사한 근무를 이 날짜에 붙여넣습니다"
+                    }
+                    className="flex items-center gap-1.5 rounded-xl border border-[#4E7C6E] bg-[#E7F0EC] px-3 py-2 text-xs font-semibold text-[#4E7C6E] hover:opacity-90 disabled:opacity-50"
                   >
-                    <Icon.play className="h-3 w-3" />
-                    근무 시간 입력
+                    <Icon.paste className="h-3.5 w-3.5" />
+                    {isPasting
+                      ? "붙여넣는 중..."
+                      : existingRecord
+                        ? "덮어쓰기"
+                        : "붙여넣기"}
                   </button>
-                )
-              )}
+                )}
+
+                {hasSelectedRecords ? (
+                  <span className="flex items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
+                    <Icon.won className="h-4 w-4 text-[#D89B4A]" />
+                    {KRW.format(selectedDaySummary.wage)}원
+                  </span>
+                ) : (
+                  !showForm && (
+                    <button
+                      onClick={startCreate}
+                      className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      <Icon.play className="h-3 w-3" />
+                      근무 시간 입력
+                    </button>
+                  )
+                )}
+              </div>
             </div>
+
+            {/* --- 복사 안내 배너 --- */}
+            {copiedRecord && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#E7F0EC] px-3 py-2 text-xs text-[#4E7C6E]">
+                <span className="flex items-start gap-1.5">
+                  <Icon.copy className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    복사됨: {formatTimeKorean(copiedRecord.startTime)} ~{" "}
+                    {formatTimeKorean(copiedRecord.endTime)} · 붙여넣을 날짜를
+                    선택하세요
+                    {existingRecord && !isSourceOfCopy && (
+                      <> (이 날짜의 기존 기록은 덮어써집니다)</>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={clearCopied}
+                  className="shrink-0 font-medium hover:underline"
+                >
+                  복사 취소
+                </button>
+              </div>
+            )}
+
+            {pasteError && (
+              <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-[#FBEAE3] px-3 py-2 text-xs text-[#A24A2C]">
+                <Icon.alert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{pasteError}</span>
+              </p>
+            )}
 
             {/* --- 근무 기록 상세 (기록 있는 날짜) ---
                 기록이 있는 날짜는 세부 항목을 나열하지 않고,
-                시간/금액 요약 + 수정·삭제 버튼만 보여준다. */}
+                시간/금액 요약 + 복사·수정·삭제 버튼만 보여준다. */}
             {hasSelectedRecords && (
               <div className="mt-3 space-y-2">
                 {selectedRecords.map((r, idx) => {
                   const nextDay = crossesMidnight(r.startTime, r.endTime);
                   const isBeingEdited = editingRecordId === r.id;
                   const isBeingDeleted = deletingRecordId === r.id;
+                  const isCopied = copiedRecord?.id === r.id;
 
                   return (
                     <div
@@ -952,8 +1094,23 @@ export default function WorkStartPage() {
                         </p>
                       </div>
 
-                      {/* 수정 / 삭제 */}
+                      {/* 복사 / 수정 / 삭제 */}
                       <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(r)}
+                          disabled={isBeingDeleted}
+                          title="이 근무 복사"
+                          className={[
+                            "flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50",
+                            isCopied
+                              ? "bg-[#E7F0EC] text-[#4E7C6E]"
+                              : "text-[#5C5136] hover:bg-[#F3E4C4]",
+                          ].join(" ")}
+                        >
+                          <Icon.copy className="h-3.5 w-3.5" />
+                          {isCopied ? "복사됨" : "복사"}
+                        </button>
                         <button
                           type="button"
                           onClick={() =>

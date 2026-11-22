@@ -320,6 +320,39 @@ export const Icon = {
       />
     </svg>
   ),
+
+  // sao chép ca làm / 복사 (hai tờ giấy chồng nhau)
+  copy: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path
+        d="M5 15V6a2 2 0 0 1 2-2h9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+
+  // dán ca làm / 붙여넣기 (bảng kẹp giấy)
+  paste: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <rect x="4" y="5" width="16" height="16" rx="2" />
+      <rect x="9" y="3" width="6" height="4" rx="1" />
+    </svg>
+  ),
+
   trash: (p) => (
     <svg
       viewBox="0 0 24 24"
@@ -339,18 +372,6 @@ export const Icon = {
   play: (p) => (
     <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" {...p}>
       <path d="M8 5.5v13l11-6.5-11-6.5Z" />
-    </svg>
-  ),
-  clock: (p) => (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      {...p}
-    >
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
   won: (p) => (
@@ -511,7 +532,7 @@ export const Icon = {
     </svg>
   ),
 
-  // quay lại chế độ đồng hồ
+  // đồng hồ / giờ (dùng chung, cả chế độ đồng hồ của TimePicker)
   clock: (p) => (
     <svg
       viewBox="0 0 24 24"
