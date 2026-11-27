@@ -18,7 +18,12 @@ export const MENU_ITEMS = [
     href: "/timetable",
   },
   { key: "community", label: "커뮤니티", icon: Icon.users, note: "기능 5" },
-  { key: "settings", label: "설정", icon: Icon.gear, note: "기능 6" },
+  {
+    key: "analytics",
+    label: "분석",
+    icon: Icon.analytics,
+    href: "/analytics",
+  },
 ];
 
 const LANGUAGE_VISAS = new Set(["D_4_1", "D_4_2"]);

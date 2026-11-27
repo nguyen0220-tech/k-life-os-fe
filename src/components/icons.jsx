@@ -171,6 +171,29 @@ export const Icon = {
       />
     </svg>
   ),
+
+  // dùng cho menu 분석 (trục tọa độ + đường xu hướng đi lên)
+  analytics: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M4 4v15a1 1 0 0 0 1 1h15"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m8 15 3.5-4 3 2.5L19 8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M16 8h3v3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
   calendar: (p) => (
     <svg
       viewBox="0 0 24 24"
@@ -758,6 +781,63 @@ export const Icon = {
       <circle cx="11" cy="13" r="8" />
       <path d="M11 8.5V13l3 2" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M19 2v6M16 5h6" strokeLinecap="round" />
+    </svg>
+  ),
+
+  // xu hướng tăng / giảm (badge so với tháng trước)
+  trendUp: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path
+        d="m3.5 16.5 6-6 4 4 7-7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M15 7.5h5.5V13" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  trendDown: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      {...p}
+    >
+      <path
+        d="m3.5 7.5 6 6 4-4 7 7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M15 16.5h5.5V11" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+
+  // tháng thu nhập cao nhất
+  trophy: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M8 4h8v5a4 4 0 0 1-8 0V4Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 6H5a2 2 0 0 0 0 4h3M16 6h3a2 2 0 0 1 0 4h-3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M12 13v4M10 17h4M8.5 20h7" strokeLinecap="round" />
     </svg>
   ),
 };

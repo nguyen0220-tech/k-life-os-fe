@@ -14,6 +14,7 @@ import WorkingStartPage from "./pages/WorkingStartPage";
 import AllWorksPage from "./pages/AllWorksPage";
 import TimetablePage from "./pages/TimetablePage";
 import TimetableManagePage from "./pages/TimetableManagePage";
+import AnalyticsPage from "./pages/AnalyticsPage";
 
 import "./App.css";
 
@@ -42,6 +43,7 @@ function App() {
           <Route path="/jobs/all" element={<AllWorksPage />} />
           <Route path="/timetable" element={<TimetablePage />} />
           <Route path="/timetable/manage" element={<TimetableManagePage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
