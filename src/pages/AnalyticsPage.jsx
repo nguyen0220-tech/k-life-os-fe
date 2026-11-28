@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { Icon } from "../components/icons";
+import AnimatedNumber from "../components/AnimatedNumber";
 import { fetchIncomeAnalytics, getMonthRange } from "../api/analyticsApi";
 
 /**
@@ -19,6 +20,7 @@ import { fetchIncomeAnalytics, getMonthRange } from "../api/analyticsApi";
  * - Lọc theo nơi làm việc -> xử lý ở client trên dữ liệu đã tải (API không có tham số này).
  * - changeRate (sau normalize ở analyticsApi) là TỈ LỆ: 0.12 = +12%.
  * Biểu đồ vẽ bằng SVG thuần, không cần thư viện.
+ * Các con số KPI / tổng tháng / tỉ lệ thay đổi dùng <AnimatedNumber> (số chạy từ 0 lên).
  */
 
 const RANGES = [3, 6, 9, 12];
@@ -354,7 +356,7 @@ function ChangeBadge({ rate, estimated }) {
       style={{ color: up ? UP_COLOR : DOWN_COLOR }}
     >
       <Trend className="h-3.5 w-3.5" aria-hidden="true" />
-      {formatRate(rate)}
+      <AnimatedNumber value={rate} format={formatRate} />
       {estimated && (
         <span className="ml-1 font-normal text-[#9A927C]">예상</span>
       )}
@@ -575,13 +577,19 @@ export default function AnalyticsPage() {
                 총 수입 ({data.months.length}개월)
               </CardLabel>
               <p className="mt-1 text-2xl font-semibold text-[#1F2A44]">
-                {money.full(data.summary.totalIncome)}
+                <AnimatedNumber
+                  value={data.summary.totalIncome}
+                  format={money.full}
+                />
               </p>
             </div>
             <div className={cardClass}>
               <CardLabel icon={Icon.chart}>월 평균 수입</CardLabel>
               <p className="mt-1 text-2xl font-semibold text-[#1F2A44]">
-                {money.full(data.summary.averageMonthlyIncome)}
+                <AnimatedNumber
+                  value={data.summary.averageMonthlyIncome}
+                  format={money.full}
+                />
               </p>
             </div>
             <div className={cardClass}>
@@ -640,7 +648,7 @@ export default function AnalyticsPage() {
                     {m.isEstimated && " *"}
                   </p>
                   <p className="text-sm font-semibold text-[#1F2A44]">
-                    {money.full(m.totalIncome)}
+                    <AnimatedNumber value={m.totalIncome} format={money.full} />
                   </p>
                   <ChangeBadge rate={m.changeRate} estimated={m.isEstimated} />
                 </li>

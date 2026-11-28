@@ -1,5 +1,5 @@
 // src/pages/AuthPage.jsx
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import {
   login,
@@ -50,36 +50,83 @@ const initialFindPasswordState = {
   email: "",
 };
 
-// ===== Lamp pull-cord tuning =====
-const DRAG_THRESHOLD = 34; // px pulled down before the toggle fires
-const MAX_PULL = 60; // px cap on how far the knob can be dragged
-const RETURN_DURATION = 450; // ms for the knob to spring back
+// ===== Theme (nút góc trên bên phải chuyển qua lại) =====
+const THEMES = {
+  orange: {
+    accent: "#c9683a",
+    soft: "rgba(201, 104, 58, 0.1)",
+    tint: "rgba(38, 24, 14, 0.5)",
+  },
+  pink: {
+    accent: "#b8405f",
+    soft: "rgba(184, 64, 95, 0.1)",
+    tint: "rgba(38, 16, 24, 0.5)",
+  },
+};
 
-function easeOutBack(t) {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-// ===== Shared dark/gold theme classes =====
+// ===== Shared light theme classes (màu nhấn lấy từ biến --accent) =====
 const inputClass =
-  "w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-[#f2ead9] placeholder-[#6b7178] text-sm outline-none transition-colors focus:border-[#e8c682] focus:bg-white/10";
+  "w-full px-4 py-3 rounded-xl bg-white/70 border border-black/10 text-[#2a2118] placeholder-[#9a9189] text-sm outline-none transition-colors focus:border-[var(--accent)] focus:bg-white";
 const disabledInputClass =
-  "bg-white/[0.03] text-[#5c6066] cursor-not-allowed border-white/5";
+  "bg-black/[0.03] text-[#b0a89f] cursor-not-allowed border-black/5";
 const primaryBtnClass =
-  "mt-2 px-4 py-3 rounded-lg font-semibold text-sm text-[#241a08] bg-gradient-to-r from-[#e8c682] to-[#a9762f] hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98]";
+  "mt-2 px-4 py-3 rounded-xl font-semibold text-sm text-white bg-[var(--accent)] hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98]";
 const secondaryLinkClass =
-  "text-sm text-[#8a8f96] hover:text-[#e8c682] text-center transition-colors flex items-center justify-center gap-1";
+  "text-sm text-[#7a7168] hover:text-[var(--accent)] text-center transition-colors flex items-center justify-center gap-1";
 const checkBtnClass =
-  "px-4 py-3 text-sm font-medium text-[#e8c682] border border-[#e8c682]/50 rounded-lg hover:bg-[#e8c682]/10 whitespace-nowrap disabled:opacity-50 transition-colors";
+  "px-4 py-3 text-sm font-medium text-[var(--accent)] border border-[var(--accent)] rounded-xl hover:bg-[var(--accent-soft)] whitespace-nowrap disabled:opacity-50 transition-colors";
 const fieldIconClass =
-  "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8a8f96] pointer-events-none";
+  "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9a9189] pointer-events-none";
+const socialBtnClass =
+  "flex items-center justify-center gap-2 py-3 rounded-xl bg-white/70 border border-black/10 text-sm font-semibold text-[#2a2118] hover:bg-white transition-colors";
 
 // Role -> đường dẫn điều hướng sau khi đăng nhập thành công
 const ROLE_REDIRECT = {
   ROLE_ADMIN: "/admin",
   ROLE_USER: "/home",
 };
+
+// Ô nhập có nhãn nổi lên viền trên khi đang focus hoặc đã có nội dung.
+// Khai báo ngoài AuthPage để input không bị remount (mất focus) mỗi lần gõ.
+function FloatingField({
+  icon: LeadIcon,
+  label,
+  name,
+  type = "text",
+  value,
+  onChange,
+  right = null,
+  autoComplete,
+}) {
+  const [focused, setFocused] = useState(false);
+  const floated = focused || value !== "";
+
+  return (
+    <div className="relative">
+      <LeadIcon className={fieldIconClass} />
+      <input
+        type={type}
+        name={name}
+        value={value}
+        onChange={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder={floated ? "" : label}
+        autoComplete={autoComplete}
+        className={`${inputClass} pl-10 ${right ? "pr-11" : ""}`}
+        required
+      />
+      <span
+        className={`pointer-events-none absolute left-9 -top-2 px-1.5 text-xs font-medium bg-[#faf7f2] text-[var(--accent)] transition-opacity duration-150 ${
+          floated ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        {label}
+      </span>
+      {right}
+    </div>
+  );
+}
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -109,13 +156,11 @@ function AuthPage() {
   const [findPasswordSuccessMessage, setFindPasswordSuccessMessage] =
     useState("");
 
-  // ===== Lamp pull-cord state =====
-  const [isOn, setIsOn] = useState(false);
-  const [knobOffset, setKnobOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const startYRef = useRef(0);
-  const triggeredRef = useRef(false);
-  const rafRef = useRef(null);
+  // Theme + hiện/ẩn mật khẩu
+  const [themeKey, setThemeKey] = useState("orange");
+  const [showPassword, setShowPassword] = useState(false);
+  const theme = THEMES[themeKey];
+  const nextThemeKey = themeKey === "orange" ? "pink" : "orange";
 
   const today = new Date().toISOString().split("T")[0];
   const isTopikUnknown = formData.topikLevel === "UNKNOW";
@@ -174,6 +219,7 @@ function AuthPage() {
     setFindPasswordData(initialFindPasswordState);
     setFindPasswordError("");
     setFindPasswordSuccessMessage("");
+    setShowPassword(false);
   };
 
   const handleCheckDuplicate = async (field) => {
@@ -281,6 +327,13 @@ function AuthPage() {
     }
   };
 
+  // Google: backend chưa có API đăng nhập social nên chỉ báo thông báo.
+  // Khi có API thì thay nội dung hàm này.
+  const handleSocialLogin = (provider) => {
+    setSuccessMessage("");
+    setError(`${provider} 로그인은 아직 지원되지 않습니다.`);
+  };
+
   const handleFindSubmit = async (e) => {
     e.preventDefault();
     setFindError("");
@@ -349,7 +402,7 @@ function AuthPage() {
     return (
       <p
         className={`flex items-center gap-1 text-xs px-1 ${
-          result.available ? "text-green-400" : "text-red-400"
+          result.available ? "text-green-600" : "text-red-600"
         }`}
       >
         <ResultIcon className="w-3.5 h-3.5 shrink-0" />
@@ -358,272 +411,258 @@ function AuthPage() {
     );
   };
 
-  // ===== Lamp pull-cord handlers =====
-  const animateKnobBack = (fromOffset) => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    const startTime = performance.now();
-    const step = (now) => {
-      const t = Math.min((now - startTime) / RETURN_DURATION, 1);
-      const eased = easeOutBack(t);
-      setKnobOffset(fromOffset * (1 - eased));
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(step);
-      } else {
-        setKnobOffset(0);
-      }
-    };
-    rafRef.current = requestAnimationFrame(step);
-  };
-
-  const handlePointerDown = (e) => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    triggeredRef.current = false;
-    startYRef.current = e.touches ? e.touches[0].clientY : e.clientY;
-    setIsDragging(true);
-  };
-
-  const handleKnobClick = () => {
-    if (triggeredRef.current) return; // already toggled by the drag
-    setIsOn((prev) => !prev);
-  };
-
-  useEffect(() => {
-    if (!isDragging) return;
-
-    const handleMove = (e) => {
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const delta = Math.max(
-        0,
-        Math.min(clientY - startYRef.current, MAX_PULL),
-      );
-      setKnobOffset(delta);
-      if (!triggeredRef.current && delta > DRAG_THRESHOLD) {
-        triggeredRef.current = true;
-        setIsOn((prev) => !prev);
-      }
-    };
-
-    const handleUp = () => {
-      setIsDragging(false);
-      setKnobOffset((current) => {
-        animateKnobBack(current);
-        return current;
-      });
-    };
-
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("touchmove", handleMove, { passive: true });
-    window.addEventListener("mouseup", handleUp);
-    window.addEventListener("touchend", handleUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("touchmove", handleMove);
-      window.removeEventListener("mouseup", handleUp);
-      window.removeEventListener("touchend", handleUp);
-    };
-  }, [isDragging]);
-
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#05060a] px-4 py-12 flex flex-col items-center justify-center">
-      {/* background photo — dims almost to black when the lamp is off, brightens up when it's on */}
+    <div
+      className="min-h-screen relative overflow-hidden px-4 pt-20 pb-12 sm:py-12 flex flex-col items-center justify-center"
+      style={{
+        "--accent": theme.accent,
+        "--accent-soft": theme.soft,
+      }}
+    >
+      {/* background: giữ ảnh nền cũ, phủ lớp màu nhạt đổi theo theme */}
       <div
-        className="absolute inset-0 bg-cover bg-center transition-all duration-[900ms] ease-out"
-        style={{
-          backgroundImage: "url('/auth-background.png')",
-          opacity: isOn ? 1 : 0.12,
-          filter: isOn
-            ? "brightness(1) saturate(1)"
-            : "brightness(0.25) saturate(0.3)",
-        }}
+        className="fixed inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url('/auth-background.png')" }}
+      />
+      <div
+        className="fixed inset-0 transition-colors duration-700"
+        style={{ backgroundColor: theme.tint }}
       />
 
-      {/* dim overlay, lifts slightly once the lamp is on */}
-      <div
-        className="absolute inset-0 transition-colors duration-700"
-        style={{
-          backgroundColor: isOn ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0.75)",
-        }}
-      />
-
-      {/* warm ambient glow around the lamp */}
-      <div
-        className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] rounded-full transition-opacity duration-700"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(255,206,122,0.35), transparent 65%)",
-          opacity: isOn ? 1 : 0,
-          filter: "blur(10px)",
-        }}
-      />
-
+      {/* brand (góc trên trái) */}
       <Link
         to="/"
-        className="relative z-10 mb-10 flex items-center gap-2.5 text-xl font-bold text-white drop-shadow-md"
+        className="absolute left-5 top-5 z-10 flex items-center gap-2 text-lg font-bold text-white/90"
       >
         <BrandLogo />
         KLifeOS
       </Link>
 
-      <div className="relative z-10 w-full max-w-4xl flex flex-col md:flex-row items-center justify-center gap-12 md:gap-20">
-        {/* ===== Lamp ===== */}
-        <div
-          className="flex flex-col items-center select-none shrink-0"
-          style={{ touchAction: "none" }}
-        >
-          <svg
-            width="190"
-            height="260"
-            viewBox="0 0 220 300"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M35 95 C35 45 75 15 110 15 C145 15 185 45 185 95 L185 100 L35 100 Z"
-              fill="#f2ead9"
-              style={{
-                filter: isOn ? "brightness(1.15)" : "none",
-                transition: "filter .5s ease",
-              }}
-            />
-            <ellipse
-              cx="110"
-              cy="98"
-              rx="46"
-              ry="10"
-              fill="#ffce7a"
-              style={{ opacity: isOn ? 1 : 0, transition: "opacity .4s ease" }}
-            />
-            <rect x="102" y="100" width="16" height="150" fill="#dcd6c8" />
-            <path d="M62 250 H158 L168 268 H52 Z" fill="#dcd6c8" />
-            <line
-              x1="150"
-              y1="98"
-              x2="150"
-              y2={150 + knobOffset}
-              stroke="#5c6066"
-              strokeWidth="2"
-            />
-            <circle
-              cx="150"
-              cy={150 + knobOffset}
-              r="9"
-              fill="#c98f4a"
-              style={{
-                cursor: isDragging ? "grabbing" : "grab",
-                filter: "drop-shadow(0 2px 4px rgba(0,0,0,.4))",
-              }}
-              onMouseDown={handlePointerDown}
-              onTouchStart={handlePointerDown}
-              onClick={handleKnobClick}
-            />
-          </svg>
-          <div
-            className="mt-3 text-xs tracking-wide text-[#9aa0a6] text-center transition-opacity duration-500 max-w-[160px]"
-            style={{ opacity: isOn ? 0.5 : 1 }}
-          >
-            {isOn
-              ? "다시 당기면 창이 닫혀요"
-              : "줄을 당기면 로그인 창이 열려요"}
+      {/* nút chuyển giao diện (góc trên phải) */}
+      <button
+        type="button"
+        onClick={() => setThemeKey(nextThemeKey)}
+        aria-label="테마 변경"
+        title="테마 변경"
+        className="absolute right-5 top-5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/70 backdrop-blur transition hover:scale-105 active:scale-95"
+      >
+        <span
+          className="block h-4 w-4 rounded-full transition-colors duration-500"
+          style={{ backgroundColor: THEMES[nextThemeKey].accent }}
+        />
+      </button>
+
+      {/* ===== Auth card ===== */}
+      <div
+        className={`relative z-10 w-full rounded-2xl border border-black/5 bg-[#faf7f2]/95 p-6 sm:p-8 shadow-[0_16px_40px_-20px_rgba(0,0,0,0.5)] ${
+          mode === "register" ? "max-w-xl" : "max-w-md"
+        }`}
+      >
+        {mode === "login" && (
+          <div className="flex flex-col items-center text-center mb-6">
+            <Icon.sunrise className="w-12 h-12 mb-4" />
+            <h1 className="text-3xl font-bold text-[#17110b]">
+              다시 오신 것을 환영합니다
+            </h1>
+            <p className="mt-1 text-sm text-[#6b625a]">
+              로그인하려면 정보를 입력해주세요.
+            </p>
           </div>
-        </div>
+        )}
 
-        {/* ===== Auth card ===== */}
-        <div
-          className="w-full max-w-md rounded-[22px] p-8 border border-white/10 bg-[rgba(28,31,36,0.6)] backdrop-blur-xl shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
-          style={{
-            opacity: isOn ? 1 : 0,
-            transform: isOn
-              ? "translateY(0) scale(1)"
-              : "translateY(14px) scale(0.97)",
-            transition:
-              "opacity .5s ease, transform .5s cubic-bezier(0.34,1.56,0.64,1)",
-            pointerEvents: isOn ? "auto" : "none",
-          }}
-        >
-          {mode !== "find" && mode !== "findPassword" && (
-            <div className="flex mb-6 border-b border-white/10">
+        {mode === "register" && (
+          <div className="flex flex-col items-center text-center mb-6">
+            <Icon.sunrise className="w-12 h-12 mb-4" />
+            <h1 className="text-3xl font-bold text-[#17110b]">회원가입</h1>
+            <p className="mt-1 text-sm text-[#6b625a]">
+              가입하려면 정보를 입력해주세요.
+            </p>
+          </div>
+        )}
+
+        {mode === "find" && (
+          <div className="mb-6 border-b border-black/10 pb-3">
+            <h2 className="text-lg font-bold text-[#17110b] flex items-center gap-2">
+              <Icon.search className="w-4.5 h-4.5 text-[var(--accent)]" />
+              계정 찾기
+            </h2>
+            <p className="text-sm text-[#6b625a] mt-1">
+              가입 시 등록한 이메일을 입력해주세요.
+            </p>
+          </div>
+        )}
+
+        {mode === "findPassword" && (
+          <div className="mb-6 border-b border-black/10 pb-3">
+            <h2 className="text-lg font-bold text-[#17110b] flex items-center gap-2">
+              <Icon.unlock className="w-4.5 h-4.5 text-[var(--accent)]" />
+              비밀번호 재설정
+            </h2>
+            <p className="text-sm text-[#6b625a] mt-1">
+              가입 시 등록한 아이디와 이메일을 입력해주세요.
+            </p>
+          </div>
+        )}
+
+        {successMessage && (
+          <div className="mb-4 px-4 py-2 bg-green-500/10 text-green-700 text-sm rounded-lg flex items-center gap-2">
+            <Icon.check className="w-4 h-4 shrink-0" />
+            <span>{successMessage}</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg flex items-center gap-2">
+            <Icon.alert className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {mode === "login" && (
+          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+            <FloatingField
+              icon={Icon.user}
+              label="아이디"
+              name="username"
+              value={formData.username}
+              onChange={handleChange}
+              autoComplete="username"
+            />
+            <FloatingField
+              icon={Icon.lock}
+              label="비밀번호"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              value={formData.password}
+              onChange={handleChange}
+              autoComplete="current-password"
+              right={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword ? "비밀번호 숨기기" : "비밀번호 표시"
+                  }
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9a9189] hover:text-[var(--accent)] transition-colors"
+                >
+                  {showPassword ? (
+                    <Icon.eyeOff className="w-5 h-5" />
+                  ) : (
+                    <Icon.eye className="w-5 h-5" />
+                  )}
+                </button>
+              }
+            />
+
+            <button
+              type="submit"
+              disabled={loading}
+              className={primaryBtnClass}
+            >
+              {loading ? "로그인 중..." : "로그인"}
+            </button>
+
+            <div className="flex items-center gap-3 text-xs text-[#9a9189]">
+              <span className="h-px flex-1 bg-black/10" />
+              또는 다음으로 계속
+              <span className="h-px flex-1 bg-black/10" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSocialLogin("Google")}
+              className={socialBtnClass}
+            >
+              <Icon.google className="w-4 h-4" />
+              Google로 계속하기
+            </button>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-[#7a7168]">
               <button
-                onClick={() => switchMode("login")}
-                className={
-                  mode === "login"
-                    ? "flex-1 pb-3 font-semibold text-[#e8c682] border-b-2 border-[#e8c682]"
-                    : "flex-1 pb-3 font-semibold text-[#5c6066]"
-                }
+                type="button"
+                onClick={() => switchMode("findPassword")}
+                className="font-semibold text-[#2a2118] hover:text-[var(--accent)] transition-colors"
               >
-                로그인
+                비밀번호를 잊으셨나요?
               </button>
-              <button
-                onClick={() => switchMode("register")}
-                className={
-                  mode === "register"
-                    ? "flex-1 pb-3 font-semibold text-[#e8c682] border-b-2 border-[#e8c682]"
-                    : "flex-1 pb-3 font-semibold text-[#5c6066]"
-                }
-              >
-                회원가입
-              </button>
-            </div>
-          )}
-
-          {mode === "find" && (
-            <div className="mb-6 border-b border-white/10 pb-3">
-              <h2 className="text-lg font-bold text-[#f5f0e6] flex items-center gap-2">
-                <Icon.search className="w-4.5 h-4.5 text-[#e8c682]" />
-                계정 찾기
-              </h2>
-              <p className="text-sm text-[#8a8f96] mt-1">
-                가입 시 등록한 이메일을 입력해주세요.
-              </p>
-            </div>
-          )}
-
-          {mode === "findPassword" && (
-            <div className="mb-6 border-b border-white/10 pb-3">
-              <h2 className="text-lg font-bold text-[#f5f0e6] flex items-center gap-2">
-                <Icon.unlock className="w-4.5 h-4.5 text-[#e8c682]" />
-                비밀번호 재설정
-              </h2>
-              <p className="text-sm text-[#8a8f96] mt-1">
-                가입 시 등록한 아이디와 이메일을 입력해주세요.
-              </p>
-            </div>
-          )}
-
-          {successMessage && (
-            <div className="mb-4 px-4 py-2 bg-green-500/10 text-green-400 text-sm rounded-lg flex items-center gap-2">
-              <Icon.check className="w-4 h-4 shrink-0" />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          {error && (
-            <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg flex items-center gap-2">
-              <Icon.alert className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {mode === "login" && (
-            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-              <span className="text-[10px] tracking-[0.18em] uppercase text-[#e8c682]/80 flex items-center gap-1.5">
-                <Icon.lock className="w-3 h-3" />
-                Restricted access
+              <span>
+                계정이 없으신가요?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode("register")}
+                  className="font-semibold text-[#2a2118] hover:text-[var(--accent)] transition-colors"
+                >
+                  회원가입
+                </button>
               </span>
-              <h1 className="text-3xl font-semibold text-[#f5f0e6] -mt-2 mb-1">
-                Welcome
-              </h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => switchMode("find")}
+              className="text-xs text-[#7a7168] hover:text-[var(--accent)] text-center transition-colors"
+            >
+              아이디를 잊으셨나요?
+            </button>
+          </form>
+        )}
+
+        {mode === "register" && (
+          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="relative">
                 <Icon.user className={fieldIconClass} />
                 <input
                   type="text"
-                  name="username"
-                  placeholder="아이디"
-                  value={formData.username}
+                  name="lastName"
+                  placeholder="성"
+                  value={formData.lastName}
                   onChange={handleChange}
                   className={`${inputClass} pl-10`}
                   required
                 />
               </div>
+              <div className="relative">
+                <Icon.user className={fieldIconClass} />
+                <input
+                  type="text"
+                  name="firstName"
+                  placeholder="이름"
+                  value={formData.firstName}
+                  onChange={handleChange}
+                  className={`${inputClass} pl-10`}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <div className="relative flex-1 min-w-[10rem]">
+                  <Icon.user className={fieldIconClass} />
+                  <input
+                    type="text"
+                    name="username"
+                    placeholder="아이디"
+                    value={formData.username}
+                    onChange={handleChange}
+                    className={`${inputClass} pl-10`}
+                    required
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCheckDuplicate("username")}
+                  disabled={checkResults.username?.checking}
+                  className={checkBtnClass}
+                >
+                  {checkResults.username?.checking ? "확인 중..." : "중복 확인"}
+                </button>
+              </div>
+              {renderCheckMessage("username")}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="relative">
                 <Icon.lock className={fieldIconClass} />
                 <input
@@ -636,457 +675,371 @@ function AuthPage() {
                   required
                 />
               </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className={primaryBtnClass}
-              >
-                {loading ? "처리 중..." : "Sign In"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => switchMode("find")}
-                className={secondaryLinkClass}
-              >
-                아이디를 잊으셨나요? 계정 찾기
-              </button>
-
-              <button
-                type="button"
-                onClick={() => switchMode("findPassword")}
-                className={secondaryLinkClass}
-              >
-                비밀번호를 잊으셨나요? 비밀번호 재설정
-              </button>
-            </form>
-          )}
-
-          {mode === "register" && (
-            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="relative">
-                  <Icon.user className={fieldIconClass} />
-                  <input
-                    type="text"
-                    name="lastName"
-                    placeholder="성"
-                    value={formData.lastName}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10`}
-                    required
-                  />
-                </div>
-                <div className="relative">
-                  <Icon.user className={fieldIconClass} />
-                  <input
-                    type="text"
-                    name="firstName"
-                    placeholder="이름"
-                    value={formData.firstName}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Icon.user className={fieldIconClass} />
-                    <input
-                      type="text"
-                      name="username"
-                      placeholder="아이디"
-                      value={formData.username}
-                      onChange={handleChange}
-                      className={`${inputClass} pl-10`}
-                      required
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCheckDuplicate("username")}
-                    disabled={checkResults.username?.checking}
-                    className={checkBtnClass}
-                  >
-                    {checkResults.username?.checking
-                      ? "확인 중..."
-                      : "중복 확인"}
-                  </button>
-                </div>
-                {renderCheckMessage("username")}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="relative">
-                  <Icon.lock className={fieldIconClass} />
-                  <input
-                    type="password"
-                    name="password"
-                    placeholder="비밀번호"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10`}
-                    required
-                  />
-                </div>
-                <div className="relative">
-                  <Icon.lock className={fieldIconClass} />
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    placeholder="비밀번호 확인"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <p className="text-xs text-[#8f949c] px-1 leading-relaxed -mt-2">
-                비밀번호는 8자 이상이며 숫자와 특수문자(!, @, #, $, %)를
-                포함해야 합니다.
-              </p>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Icon.mail className={fieldIconClass} />
-                    <input
-                      type="email"
-                      name="email"
-                      placeholder="이메일"
-                      value={formData.email}
-                      onChange={handleChange}
-                      className={`${inputClass} pl-10`}
-                      required
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCheckDuplicate("email")}
-                    disabled={checkResults.email?.checking}
-                    className={checkBtnClass}
-                  >
-                    {checkResults.email?.checking ? "확인 중..." : "중복 확인"}
-                  </button>
-                </div>
-                {renderCheckMessage("email")}
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Icon.phone className={fieldIconClass} />
-                    <input
-                      type="tel"
-                      name="phone"
-                      placeholder="휴대폰 번호 (- 없이 숫자만)"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      className={`${inputClass} pl-10`}
-                      required
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCheckDuplicate("phone")}
-                    disabled={checkResults.phone?.checking}
-                    className={checkBtnClass}
-                  >
-                    {checkResults.phone?.checking ? "확인 중..." : "중복 확인"}
-                  </button>
-                </div>
-                {renderCheckMessage("phone")}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="relative">
-                  <Icon.visa className={fieldIconClass} />
-                  <select
-                    name="visa"
-                    value={formData.visa}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10 appearance-none`}
-                    required
-                  >
-                    <option value="" disabled className="bg-[#1c1f24]">
-                      비자 종류
-                    </option>
-                    {VISA_OPTIONS.map((v) => (
-                      <option
-                        key={v.value}
-                        value={v.value}
-                        className="bg-[#1c1f24]"
-                      >
-                        {v.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="relative">
-                  <Icon.calendar className={fieldIconClass} />
-                  <input
-                    type="date"
-                    name="visaExpire"
-                    min={today}
-                    value={formData.visaExpire}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10 [color-scheme:dark]`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="relative">
-                  <Icon.book className={fieldIconClass} />
-                  <select
-                    name="topikLevel"
-                    value={formData.topikLevel}
-                    onChange={handleChange}
-                    className={`${inputClass} pl-10 appearance-none`}
-                    required
-                  >
-                    <option value="" disabled className="bg-[#1c1f24]">
-                      TOPIK 등급
-                    </option>
-                    {TOPIK_OPTIONS.map((t) => (
-                      <option
-                        key={t.value}
-                        value={t.value}
-                        className="bg-[#1c1f24]"
-                      >
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="relative">
-                  <Icon.calendar className={fieldIconClass} />
-                  <input
-                    type="date"
-                    name="topikExpire"
-                    min={today}
-                    value={formData.topikExpire}
-                    onChange={handleChange}
-                    disabled={isTopikUnknown}
-                    placeholder="TOPIK 유효기간"
-                    className={`${inputClass} pl-10 [color-scheme:dark] ${
-                      isTopikUnknown ? disabledInputClass : ""
-                    }`}
-                    required={!isTopikUnknown}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="relative">
-                  <Icon.chart className={fieldIconClass} />
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="4.5"
-                    name="gpa"
-                    placeholder="GPA (0.0 ~ 4.5)"
-                    value={formData.gpa}
-                    onChange={handleChange}
-                    disabled={isGpaRestricted}
-                    className={`${inputClass} pl-10 ${
-                      isGpaRestricted ? disabledInputClass : ""
-                    }`}
-                  />
-                </div>
-                {isGpaRestricted && (
-                  <p className="text-xs text-[#e8c682] px-1">
-                    {isVisaAcademicRestricted
-                      ? "해당 비자는 GPA 입력이 필요하지 않습니다"
-                      : "TOPIK 등급이 기타/모름인 경우 GPA 입력이 필요하지 않습니다"}
-                  </p>
-                )}
-              </div>
-
               <div className="relative">
-                <Icon.graduationCap className={fieldIconClass} />
-                <select
-                  name="academicYear"
-                  value={formData.academicYear}
+                <Icon.lock className={fieldIconClass} />
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  placeholder="비밀번호 확인"
+                  value={formData.confirmPassword}
                   onChange={handleChange}
-                  disabled={isVisaAcademicRestricted}
-                  className={`${inputClass} pl-10 appearance-none ${
-                    isVisaAcademicRestricted ? disabledInputClass : ""
-                  }`}
-                  required={!isVisaAcademicRestricted}
+                  className={`${inputClass} pl-10`}
+                  required
+                />
+              </div>
+            </div>
+
+            <p className="text-xs text-[#7a7168] px-1 leading-relaxed -mt-2">
+              비밀번호는 8자 이상이며 숫자와 특수문자(!, @, #, $, %)를 포함해야
+              합니다.
+            </p>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <div className="relative flex-1 min-w-[10rem]">
+                  <Icon.mail className={fieldIconClass} />
+                  <input
+                    type="email"
+                    name="email"
+                    placeholder="이메일"
+                    value={formData.email}
+                    onChange={handleChange}
+                    className={`${inputClass} pl-10`}
+                    required
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCheckDuplicate("email")}
+                  disabled={checkResults.email?.checking}
+                  className={checkBtnClass}
                 >
-                  <option value="" disabled className="bg-[#1c1f24]">
-                    {isVisaAcademicRestricted
-                      ? "해당 비자는 학년 선택이 필요하지 않습니다"
-                      : "학년"}
+                  {checkResults.email?.checking ? "확인 중..." : "중복 확인"}
+                </button>
+              </div>
+              {renderCheckMessage("email")}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <div className="relative flex-1 min-w-[10rem]">
+                  <Icon.phone className={fieldIconClass} />
+                  <input
+                    type="tel"
+                    name="phone"
+                    placeholder="휴대폰 번호 (- 없이 숫자만)"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    className={`${inputClass} pl-10`}
+                    required
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCheckDuplicate("phone")}
+                  disabled={checkResults.phone?.checking}
+                  className={checkBtnClass}
+                >
+                  {checkResults.phone?.checking ? "확인 중..." : "중복 확인"}
+                </button>
+              </div>
+              {renderCheckMessage("phone")}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="relative">
+                <Icon.visa className={fieldIconClass} />
+                <select
+                  name="visa"
+                  value={formData.visa}
+                  onChange={handleChange}
+                  className={`${inputClass} pl-10 appearance-none`}
+                  required
+                >
+                  <option value="" disabled className="bg-white text-[#2a2118]">
+                    비자 종류
                   </option>
-                  {ACADEMIC_YEAR_OPTIONS.map((a) => (
+                  {VISA_OPTIONS.map((v) => (
                     <option
-                      key={a.value}
-                      value={a.value}
-                      className="bg-[#1c1f24]"
+                      key={v.value}
+                      value={v.value}
+                      className="bg-white text-[#2a2118]"
                     >
-                      {a.label}
+                      {v.label}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-[#c9cdd3] px-1 select-none cursor-pointer">
+              <div className="relative">
+                <Icon.calendar className={fieldIconClass} />
                 <input
-                  type="checkbox"
-                  name="certifiedUniversity"
-                  checked={formData.certifiedUniversity}
+                  type="date"
+                  name="visaExpire"
+                  min={today}
+                  value={formData.visaExpire}
                   onChange={handleChange}
-                  className="w-4 h-4 rounded border-white/20 bg-white/5 accent-[#e8c682]"
-                />
-                <Icon.building className="w-4 h-4 text-[#e8c682] shrink-0" />
-                인증대학에 재학 중입니다
-              </label>
-
-              <p className="text-xs text-[#8f949c] px-1 leading-relaxed">
-                인증대학이란 정부가 정한 교육 및 유학생 관리 기준을 충족한
-                대학을 의미합니다. 인증대학 여부는 외국인 유학생의 시간제취업
-                가능 시간 등을 판단하는 데 활용됩니다.
-              </p>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className={primaryBtnClass}
-              >
-                {loading ? "처리 중..." : "회원가입"}
-              </button>
-            </form>
-          )}
-
-          {mode === "find" && (
-            <form className="flex flex-col gap-4" onSubmit={handleFindSubmit}>
-              {findSuccessMessage && (
-                <div className="px-4 py-2 bg-green-500/10 text-green-400 text-sm rounded-lg flex items-center gap-2">
-                  <Icon.check className="w-4 h-4 shrink-0" />
-                  <span>{findSuccessMessage}</span>
-                </div>
-              )}
-
-              {findError && (
-                <div className="px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg flex items-center gap-2">
-                  <Icon.alert className="w-4 h-4 shrink-0" />
-                  <span>{findError}</span>
-                </div>
-              )}
-
-              <div className="relative">
-                <Icon.mail className={fieldIconClass} />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="가입한 이메일 주소"
-                  value={findData.email}
-                  onChange={handleFindChange}
                   className={`${inputClass} pl-10`}
                   required
                 />
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={findLoading}
-                className={primaryBtnClass}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="relative">
+                <Icon.book className={fieldIconClass} />
+                <select
+                  name="topikLevel"
+                  value={formData.topikLevel}
+                  onChange={handleChange}
+                  className={`${inputClass} pl-10 appearance-none`}
+                  required
+                >
+                  <option value="" disabled className="bg-white text-[#2a2118]">
+                    TOPIK 등급
+                  </option>
+                  {TOPIK_OPTIONS.map((t) => (
+                    <option
+                      key={t.value}
+                      value={t.value}
+                      className="bg-white text-[#2a2118]"
+                    >
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative">
+                <Icon.calendar className={fieldIconClass} />
+                <input
+                  type="date"
+                  name="topikExpire"
+                  min={today}
+                  value={formData.topikExpire}
+                  onChange={handleChange}
+                  disabled={isTopikUnknown}
+                  placeholder="TOPIK 유효기간"
+                  className={`${inputClass} pl-10 ${
+                    isTopikUnknown ? disabledInputClass : ""
+                  }`}
+                  required={!isTopikUnknown}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="relative">
+                <Icon.chart className={fieldIconClass} />
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="4.5"
+                  name="gpa"
+                  placeholder="GPA (0.0 ~ 4.5)"
+                  value={formData.gpa}
+                  onChange={handleChange}
+                  disabled={isGpaRestricted}
+                  className={`${inputClass} pl-10 ${
+                    isGpaRestricted ? disabledInputClass : ""
+                  }`}
+                />
+              </div>
+              {isGpaRestricted && (
+                <p className="text-xs text-[var(--accent)] px-1">
+                  {isVisaAcademicRestricted
+                    ? "해당 비자는 GPA 입력이 필요하지 않습니다"
+                    : "TOPIK 등급이 기타/모름인 경우 GPA 입력이 필요하지 않습니다"}
+                </p>
+              )}
+            </div>
+
+            <div className="relative">
+              <Icon.graduationCap className={fieldIconClass} />
+              <select
+                name="academicYear"
+                value={formData.academicYear}
+                onChange={handleChange}
+                disabled={isVisaAcademicRestricted}
+                className={`${inputClass} pl-10 appearance-none ${
+                  isVisaAcademicRestricted ? disabledInputClass : ""
+                }`}
+                required={!isVisaAcademicRestricted}
               >
-                {findLoading ? "처리 중..." : "계정 찾기"}
-              </button>
+                <option value="" disabled className="bg-white text-[#2a2118]">
+                  {isVisaAcademicRestricted
+                    ? "해당 비자는 학년 선택이 필요하지 않습니다"
+                    : "학년"}
+                </option>
+                {ACADEMIC_YEAR_OPTIONS.map((a) => (
+                  <option
+                    key={a.value}
+                    value={a.value}
+                    className="bg-white text-[#2a2118]"
+                  >
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => switchMode("login")}
-                className={secondaryLinkClass}
-              >
-                <Icon.chevronLeft className="w-4 h-4" />
-                로그인으로 돌아가기
-              </button>
-            </form>
-          )}
+            <label className="flex items-center gap-2 text-sm text-[#4a4239] px-1 select-none cursor-pointer">
+              <input
+                type="checkbox"
+                name="certifiedUniversity"
+                checked={formData.certifiedUniversity}
+                onChange={handleChange}
+                className="w-4 h-4 rounded border-black/20 accent-[var(--accent)]"
+              />
+              <Icon.building className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              인증대학에 재학 중입니다
+            </label>
 
-          {mode === "findPassword" && (
-            <form
-              className="flex flex-col gap-4"
-              onSubmit={handleFindPasswordSubmit}
+            <p className="text-xs text-[#7a7168] px-1 leading-relaxed">
+              인증대학이란 정부가 정한 교육 및 유학생 관리 기준을 충족한 대학을
+              의미합니다. 인증대학 여부는 외국인 유학생의 시간제취업 가능 시간
+              등을 판단하는 데 활용됩니다.
+            </p>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className={primaryBtnClass}
             >
-              {findPasswordSuccessMessage && (
-                <div className="px-4 py-2 bg-green-500/10 text-green-400 text-sm rounded-lg flex items-center gap-2">
-                  <Icon.check className="w-4 h-4 shrink-0" />
-                  <span>{findPasswordSuccessMessage}</span>
-                </div>
-              )}
+              {loading ? "처리 중..." : "회원가입"}
+            </button>
 
-              {findPasswordError && (
-                <div className="px-4 py-2 bg-red-500/10 text-red-400 text-sm rounded-lg flex items-center gap-2">
-                  <Icon.alert className="w-4 h-4 shrink-0" />
-                  <span>{findPasswordError}</span>
-                </div>
-              )}
-
-              <div className="relative">
-                <Icon.user className={fieldIconClass} />
-                <input
-                  type="text"
-                  name="username"
-                  placeholder="아이디"
-                  value={findPasswordData.username}
-                  onChange={handleFindPasswordChange}
-                  className={`${inputClass} pl-10`}
-                  required
-                />
-              </div>
-
-              <div className="relative">
-                <Icon.mail className={fieldIconClass} />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="가입한 이메일 주소"
-                  value={findPasswordData.email}
-                  onChange={handleFindPasswordChange}
-                  className={`${inputClass} pl-10`}
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={findPasswordLoading}
-                className={primaryBtnClass}
-              >
-                {findPasswordLoading ? "처리 중..." : "인증번호 받기"}
-              </button>
-
+            <p className="text-center text-xs text-[#7a7168]">
+              이미 계정이 있으신가요?{" "}
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className={secondaryLinkClass}
+                className="font-semibold text-[#2a2118] hover:text-[var(--accent)] transition-colors"
               >
-                <Icon.chevronLeft className="w-4 h-4" />
-                로그인으로 돌아가기
+                로그인
               </button>
-            </form>
-          )}
-        </div>
+            </p>
+          </form>
+        )}
+
+        {mode === "find" && (
+          <form className="flex flex-col gap-4" onSubmit={handleFindSubmit}>
+            {findSuccessMessage && (
+              <div className="px-4 py-2 bg-green-500/10 text-green-700 text-sm rounded-lg flex items-center gap-2">
+                <Icon.check className="w-4 h-4 shrink-0" />
+                <span>{findSuccessMessage}</span>
+              </div>
+            )}
+
+            {findError && (
+              <div className="px-4 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg flex items-center gap-2">
+                <Icon.alert className="w-4 h-4 shrink-0" />
+                <span>{findError}</span>
+              </div>
+            )}
+
+            <div className="relative">
+              <Icon.mail className={fieldIconClass} />
+              <input
+                type="email"
+                name="email"
+                placeholder="가입한 이메일 주소"
+                value={findData.email}
+                onChange={handleFindChange}
+                className={`${inputClass} pl-10`}
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={findLoading}
+              className={primaryBtnClass}
+            >
+              {findLoading ? "처리 중..." : "계정 찾기"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              className={secondaryLinkClass}
+            >
+              <Icon.chevronLeft className="w-4 h-4" />
+              로그인으로 돌아가기
+            </button>
+          </form>
+        )}
+
+        {mode === "findPassword" && (
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={handleFindPasswordSubmit}
+          >
+            {findPasswordSuccessMessage && (
+              <div className="px-4 py-2 bg-green-500/10 text-green-700 text-sm rounded-lg flex items-center gap-2">
+                <Icon.check className="w-4 h-4 shrink-0" />
+                <span>{findPasswordSuccessMessage}</span>
+              </div>
+            )}
+
+            {findPasswordError && (
+              <div className="px-4 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg flex items-center gap-2">
+                <Icon.alert className="w-4 h-4 shrink-0" />
+                <span>{findPasswordError}</span>
+              </div>
+            )}
+
+            <div className="relative">
+              <Icon.user className={fieldIconClass} />
+              <input
+                type="text"
+                name="username"
+                placeholder="아이디"
+                value={findPasswordData.username}
+                onChange={handleFindPasswordChange}
+                className={`${inputClass} pl-10`}
+                required
+              />
+            </div>
+
+            <div className="relative">
+              <Icon.mail className={fieldIconClass} />
+              <input
+                type="email"
+                name="email"
+                placeholder="가입한 이메일 주소"
+                value={findPasswordData.email}
+                onChange={handleFindPasswordChange}
+                className={`${inputClass} pl-10`}
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={findPasswordLoading}
+              className={primaryBtnClass}
+            >
+              {findPasswordLoading ? "처리 중..." : "인증번호 받기"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              className={secondaryLinkClass}
+            >
+              <Icon.chevronLeft className="w-4 h-4" />
+              로그인으로 돌아가기
+            </button>
+          </form>
+        )}
       </div>
 
-      <div className="relative z-10 text-center mt-10">
+      <div className="relative z-10 text-center mt-8">
         <Link
           to="/"
-          className="text-sm text-white/80 hover:text-white drop-shadow-md inline-flex items-center gap-1"
+          className="text-sm text-white/70 hover:text-white inline-flex items-center gap-1"
         >
           <Icon.chevronLeft className="w-4 h-4" />
           홈으로 돌아가기

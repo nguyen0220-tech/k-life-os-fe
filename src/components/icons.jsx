@@ -840,4 +840,86 @@ export const Icon = {
       <path d="M12 13v4M10 17h4M8.5 20h7" strokeLinecap="round" />
     </svg>
   ),
+
+  eye: (props) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  ),
+
+  eyeOff: (props) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </svg>
+  ),
+
+  google: (props) => (
+    <svg viewBox="0 0 48 48" {...props}>
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  ),
+
+  // Logo mặt trời + đồi, lấy màu từ biến CSS --accent của trang login
+  sunrise: (props) => (
+    <svg viewBox="0 0 48 48" fill="none" {...props}>
+      <clipPath id="auth-logo-clip">
+        <circle cx="24" cy="24" r="21" />
+      </clipPath>
+      <circle
+        cx="24"
+        cy="24"
+        r="22"
+        fill="#fff"
+        stroke="var(--accent)"
+        strokeWidth="2"
+      />
+      <circle cx="24" cy="17" r="5" fill="var(--accent)" />
+      <g clipPath="url(#auth-logo-clip)">
+        <path
+          d="M0 30 C8 25 16 33 24 29 C32 25 40 31 48 27 V48 H0Z"
+          fill="var(--accent)"
+          opacity="0.35"
+        />
+        <path
+          d="M0 37 C8 33 16 40 24 36 C32 32 40 38 48 35 V48 H0Z"
+          fill="var(--accent)"
+          opacity="0.65"
+        />
+      </g>
+    </svg>
+  ),
 };

@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/icons";
+import AnimatedNumber from "../components/AnimatedNumber";
 import { fetchTotalWorks } from "../api/workingApi";
 import { fetchHolidays } from "../api/holidayApi";
 
@@ -21,6 +22,10 @@ import { fetchHolidays } from "../api/holidayApi";
  * - 근무 기록이 없는 날짜 클릭 → 근무지 선택 모달
  *   근무지를 고르면 /jobs/:id/start?date=YYYY-MM-DD (WorkStartPage)로 이동
  * - 앞/뒤 달의 날짜는 흐리게 표시
+ *
+ * Số chạy (<AnimatedNumber>): tổng giờ + tổng lương của tháng (góc phải) và
+ * tổng giờ + lương của ngày đang chọn. Ô lịch từng ngày giữ nguyên (không chạy)
+ * để lịch không bị rối. Chỉ là hiệu ứng hiển thị, không đổi dữ liệu BE.
  * -----------------------------------------------------------------------
  */
 
@@ -84,6 +89,11 @@ function minutesToLabel(totalMinutes) {
   if (h > 0) return `${h}시간`;
   return `${mm}분`;
 }
+
+// Định dạng cho <AnimatedNumber> (nhận số đang chạy, làm tròn rồi mới format)
+const formatHoursAnimated = (v) => formatHoursText(Math.round(v));
+const formatLabelAnimated = (v) => minutesToLabel(Math.round(v));
+const formatWonAnimated = (v) => `${KRW.format(Math.round(v))}원`;
 
 /** "HH:mm:ss" (LocalTime) -> "오전/오후 h:mm" */
 function formatTimeKorean(timeStr) {
@@ -369,11 +379,14 @@ export default function AllWorksPage() {
           <div className="rounded-xl border border-[#E3DAC4] bg-white/70 px-3 py-2 text-right">
             <p className="flex items-center justify-end gap-1 text-xs text-[#5C5136]">
               <Icon.clock className="h-3 w-3 text-[#9A927C]" />
-              {formatHoursText(summary.minutes)}
+              <AnimatedNumber
+                value={summary.minutes}
+                format={formatHoursAnimated}
+              />
             </p>
             <p className="flex items-center justify-end gap-1 font-mono text-base font-bold text-[#1F2A44]">
               <Icon.won className="h-4 w-4 text-[#D89B4A]" />
-              {KRW.format(summary.wage)}원
+              <AnimatedNumber value={summary.wage} format={formatWonAnimated} />
             </p>
           </div>
         </div>
@@ -512,7 +525,10 @@ export default function AllWorksPage() {
                 {hasSelectedItems && (
                   <span className="ml-2 flex items-center gap-1 font-medium text-[#5C5136]">
                     <Icon.clock className="h-3.5 w-3.5" />
-                    {minutesToLabel(selectedSummary.minutes)}
+                    <AnimatedNumber
+                      value={selectedSummary.minutes}
+                      format={formatLabelAnimated}
+                    />
                   </span>
                 )}
               </div>
@@ -520,7 +536,10 @@ export default function AllWorksPage() {
               {hasSelectedItems ? (
                 <span className="flex shrink-0 items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
                   <Icon.won className="h-4 w-4 text-[#D89B4A]" />
-                  {KRW.format(selectedSummary.wage)}원
+                  <AnimatedNumber
+                    value={selectedSummary.wage}
+                    format={formatWonAnimated}
+                  />
                 </span>
               ) : (
                 <button

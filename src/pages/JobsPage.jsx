@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/icons";
+import AnimatedNumber from "../components/AnimatedNumber";
 import {
   fetchWorkplaces,
   updateWorkingContract,
@@ -21,6 +22,9 @@ import {
  * 변경: BE의 workingContracts 쿼리가 더 이상 yearMonth를 받지 않으므로
  * 월 이동 기능을 제거했다. 기준 월은 응답의 thisMonth(서버 기준)를 사용한다.
  * 수정(다이얼로그)/삭제 후에는 fetchWorkplaces()를 다시 호출해 목록을 새로고침한다.
+ *
+ * Các con số tiền (tổng lương, thực nhận từng nơi làm, số nơi làm) dùng
+ * <AnimatedNumber> — số chạy từ 0 lên. Chỉ là hiệu ứng hiển thị, không đổi dữ liệu BE.
  * -----------------------------------------------------------------------
  */
 
@@ -64,6 +68,10 @@ const ACCENTS = [
 ];
 
 const KRW = new Intl.NumberFormat("ko-KR");
+
+// Định dạng cho <AnimatedNumber> (nhận số đang chạy, trả về chuỗi hiển thị)
+const formatTotalWon = (v) => `₩${KRW.format(Math.round(v))}`;
+const formatAmountWon = (v) => `${KRW.format(Math.round(v))}원`;
 
 // 백엔드 enum PayCycle { DAILY, WEEKLY, MONTHLY } 과 동일
 const PAY_CYCLE = {
@@ -300,7 +308,7 @@ export default function JobsPage() {
         <div className="overflow-hidden rounded-3xl border border-[#EFE8D5] bg-white px-5 pb-4 pt-5 shadow-sm">
           <p className="text-base font-semibold text-[#1F2A44]">총 급여</p>
           <p className="mt-1 font-mono text-4xl font-bold tracking-tight text-[#3F6B52]">
-            ₩{KRW.format(totalPay)}
+            <AnimatedNumber value={totalPay} format={formatTotalWon} />
           </p>
 
           <div className="mt-4 grid grid-cols-2 border-t border-[#EFE8D5]">
@@ -309,7 +317,7 @@ export default function JobsPage() {
               <div className="min-w-0">
                 <p className="text-[11px] text-[#9A927C]">근무지</p>
                 <p className="text-base font-semibold text-[#1F2A44]">
-                  {jobsCount}
+                  <AnimatedNumber value={jobsCount} />
                 </p>
               </div>
             </div>
@@ -464,7 +472,10 @@ export default function JobsPage() {
                           className="font-mono text-2xl font-bold"
                           style={{ color: accent.amount }}
                         >
-                          {KRW.format(w.amount)}원
+                          <AnimatedNumber
+                            value={w.amount}
+                            format={formatAmountWon}
+                          />
                         </p>
                         <p className="mt-0.5 font-mono text-xs text-[#9A927C]">
                           실수령액

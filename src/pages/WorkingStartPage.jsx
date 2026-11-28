@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/icons";
+import AnimatedNumber from "../components/AnimatedNumber";
 import TimePicker from "../components/TimePicker";
 import {
   fetchWorkingContract,
@@ -36,6 +37,10 @@ import { fetchHolidays } from "../api/holidayApi";
  *     다른 날짜를 선택하면 "붙여넣기" 버튼이 나타난다.
  *     · 하루에 한 근무만 존재하므로, 기록이 없는 날짜 → 새로 생성(create)
  *       이미 기록이 있는 날짜 → 기존 기록을 덮어쓰기(update)
+ *
+ * Số chạy (<AnimatedNumber>): lương cơ bản (baseWage), tổng giờ + tổng lương
+ * của tháng, tổng giờ + lương của ngày đang chọn. Ô lịch từng ngày và từng
+ * bản ghi giữ nguyên (không chạy). Chỉ là hiệu ứng hiển thị, không đổi dữ liệu BE.
  * -----------------------------------------------------------------------
  */
 
@@ -275,6 +280,11 @@ function minutesToLabel(totalMinutes) {
   if (h > 0) return `${h}시간`;
   return `${mm}분`;
 }
+
+// Định dạng cho <AnimatedNumber> (nhận số đang chạy, làm tròn rồi mới format)
+const formatLabelAnimated = (v) => minutesToLabel(Math.round(v));
+const formatWonAnimated = (v) => `${KRW.format(Math.round(v))}원`;
+const formatPlainAnimated = (v) => KRW.format(Math.round(v));
 
 /** "HH:mm:ss" (LocalTime) -> "오전/오후 h:mm" */
 function formatTimeKorean(timeStr) {
@@ -756,7 +766,10 @@ export default function WorkStartPage() {
 
             <p className="mt-4 flex items-center gap-1.5 font-mono text-3xl font-bold tracking-tight text-[#1F2A44]">
               <Icon.won className="h-6 w-6 text-[#8B8471]" />
-              {KRW.format(contract.baseWage)}
+              <AnimatedNumber
+                value={Number(contract.baseWage)}
+                format={formatPlainAnimated}
+              />
             </p>
           </div>
 
@@ -840,11 +853,17 @@ export default function WorkStartPage() {
               <div className="rounded-xl bg-[#F5F1E6] px-3 py-2 text-right">
                 <p className="flex items-center justify-end gap-1 text-xs text-[#9A927C]">
                   <Icon.clock className="h-3 w-3" />
-                  {minutesToLabel(monthSummary.totalMinutes)}
+                  <AnimatedNumber
+                    value={monthSummary.totalMinutes}
+                    format={formatLabelAnimated}
+                  />
                 </p>
                 <p className="mt-0.5 flex items-center justify-end gap-1 font-mono text-sm font-bold text-[#1F2A44]">
                   <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
-                  {KRW.format(monthSummary.totalWage)}원
+                  <AnimatedNumber
+                    value={monthSummary.totalWage}
+                    format={formatWonAnimated}
+                  />
                 </p>
                 <p className="mt-1 text-[10px] leading-tight text-[#B8AF97]">
                   * 총 금액은 세전 금액이며,
@@ -960,7 +979,10 @@ export default function WorkStartPage() {
                 {hasSelectedRecords && (
                   <span className="ml-2 flex items-center gap-1 font-medium text-[#5C5136]">
                     <Icon.clock className="h-3.5 w-3.5" />
-                    {minutesToLabel(selectedDaySummary.totalMinutes)}
+                    <AnimatedNumber
+                      value={selectedDaySummary.totalMinutes}
+                      format={formatLabelAnimated}
+                    />
                   </span>
                 )}
               </div>
@@ -991,7 +1013,10 @@ export default function WorkStartPage() {
                 {hasSelectedRecords ? (
                   <span className="flex items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
                     <Icon.won className="h-4 w-4 text-[#D89B4A]" />
-                    {KRW.format(selectedDaySummary.wage)}원
+                    <AnimatedNumber
+                      value={selectedDaySummary.wage}
+                      format={formatWonAnimated}
+                    />
                   </span>
                 ) : (
                   !showForm && (
