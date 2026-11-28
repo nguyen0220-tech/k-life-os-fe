@@ -25,6 +25,8 @@ import ExpiryMeter from "../components/ExpiryMeter";
  * HomePage cũng gọi fetchHolidays theo tháng đang xem để:
  *   - Tô đỏ ngày lễ trong lịch (hiện tên ngày lễ khi hover / trong danh sách dưới lịch)
  *   - Chủ nhật luôn được tô đỏ
+ * Backend có thể trả về ngày lễ của cả năm (cache theo năm), nên FE luôn lọc
+ * lại theo tháng đang xem (`monthHolidays`) trước khi hiển thị.
  *
  * Lịch hiển thị theo thứ tự Thứ Hai -> Chủ Nhật (cột cuối = Chủ Nhật).
  * Phần memo lịch vẫn là state cục bộ (chưa có API) — xem TODO bên dưới.
@@ -292,11 +294,21 @@ export default function HomePage() {
     };
   }, [yearMonth]);
 
+  // BE có thể trả ngày lễ của cả năm -> chỉ giữ ngày lễ thuộc tháng đang xem
+  // (date dạng "YYYY-MM-DD", yearMonth dạng "YYYY-MM"), sắp xếp theo ngày.
+  const monthHolidays = useMemo(
+    () =>
+      holidays
+        .filter((h) => h.date.startsWith(`${yearMonth}-`))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    [holidays, yearMonth],
+  );
+
   const holidayMap = useMemo(() => {
     const map = new Map();
-    holidays.forEach((h) => map.set(h.date, h.dateName));
+    monthHolidays.forEach((h) => map.set(h.date, h.dateName));
     return map;
-  }, [holidays]);
+  }, [monthHolidays]);
 
   function goMonth(delta) {
     let m = viewMonth + delta;
@@ -536,9 +548,9 @@ export default function HomePage() {
           </div>
 
           {/* Holiday list (해당 달) */}
-          {!isLoadingHolidays && holidays.length > 0 && (
+          {!isLoadingHolidays && monthHolidays.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] pt-3 text-xs text-[#9A927C]">
-              {holidays.map((h) => (
+              {monthHolidays.map((h) => (
                 <span key={h.date} className="flex items-center gap-1">
                   <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
                   {Number(h.date.split("-")[2])}일 · {h.dateName}

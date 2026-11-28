@@ -26,6 +26,8 @@ import { fetchHolidays } from "../api/holidayApi";
  * 중앙: 달력 (월요일 시작, ?date=YYYY-MM-DD 로 진입하면 해당 날짜 선택)
  *   - 우측 상단: 이번 달 총 근무시간 + 총 급여 (서버 값)
  *   - 공휴일 표시
+ *       · holidayMap: 앞/뒤 달 셀까지 포함해 날짜별 공휴일명 조회용
+ *       · monthHolidays: 달력 아래 목록용 (보고 있는 달의 공휴일만)
  *   - 앞/뒤 달 날짜는 흐리게(opacity) 표시
  *   - 근무 기록이 있는 날짜: 셀에 시간(H:MM)/금액 표시, 클릭 시 하단에 상세
  *     · 각 기록마다 복사/수정/삭제 가능
@@ -444,11 +446,22 @@ export default function WorkStartPage() {
   // 일급/월급이면 더보기에 주휴수당 미계산 안내 문구 표시
   const showNoWeeklyHolidayNotice = isDailyOrMonthlyPay(contract);
 
+  // 날짜별 공휴일명 조회용 (앞/뒤 달 셀의 공휴일도 tô đỏ được nên KHÔNG lọc theo tháng)
   const holidayMap = useMemo(() => {
     const map = new Map();
     holidays.forEach((h) => map.set(h.date, h.dateName));
     return map;
   }, [holidays]);
+
+  // 달력 아래 목록용: 보고 있는 달의 공휴일만, 날짜순 정렬
+  // (BE가 연 단위로 내려줘도 다른 달 공휴일이 목록에 나오지 않도록 FE에서 필터링)
+  const monthHolidays = useMemo(
+    () =>
+      holidays
+        .filter((h) => h.date.startsWith(`${yearMonth}-`))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    [holidays, yearMonth],
+  );
 
   const workRecords = contract?.thisMonthWorkRecords?.data ?? [];
 
@@ -920,9 +933,9 @@ export default function WorkStartPage() {
             </div>
 
             {/* --- 공휴일 목록 (해당 달) --- */}
-            {holidays.length > 0 && (
+            {monthHolidays.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] pt-3 text-xs text-[#9A927C]">
-                {holidays.map((h) => (
+                {monthHolidays.map((h) => (
                   <span key={h.date} className="flex items-center gap-1">
                     <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
                     {Number(h.date.split("-")[2])}일 · {h.dateName}
