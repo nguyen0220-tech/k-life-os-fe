@@ -64,6 +64,10 @@ const THEMES = {
   },
 };
 
+// Font cho tiêu đề "Welcome Back". Có thể chuyển dòng @import này sang
+// <head> của index.html (dạng thẻ <link>) nếu muốn tải font sớm hơn.
+const HEADING_FONT_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap');`;
+
 // ===== Shared light theme classes (màu nhấn lấy từ biến --accent) =====
 const inputClass =
   "w-full px-4 py-3 rounded-xl bg-white/70 border border-black/10 text-[#2a2118] placeholder-[#9a9189] text-sm outline-none transition-colors focus:border-[var(--accent)] focus:bg-white";
@@ -419,6 +423,9 @@ function AuthPage() {
         "--accent-soft": theme.soft,
       }}
     >
+      {/* font tiêu đề */}
+      <style>{HEADING_FONT_CSS}</style>
+
       {/* background: giữ ảnh nền cũ, phủ lớp màu nhạt đổi theo theme */}
       <div
         className="fixed inset-0 bg-cover bg-center"
@@ -461,10 +468,27 @@ function AuthPage() {
         {mode === "login" && (
           <div className="flex flex-col items-center text-center mb-6">
             <Icon.sunrise className="w-12 h-12 mb-4" />
-            <h1 className="text-3xl font-bold text-[#17110b]">
-              다시 오신 것을 환영합니다
+            <h1
+              className="text-4xl sm:text-[2.75rem] leading-none tracking-tight text-[#17110b]"
+              style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}
+            >
+              Welcome{" "}
+              <span
+                className="italic pr-1"
+                style={{
+                  fontWeight: 500,
+                  backgroundImage:
+                    "linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #f2b872))",
+                  WebkitBackgroundClip: "text",
+                  backgroundClip: "text",
+                  color: "transparent",
+                }}
+              >
+                Back
+              </span>
             </h1>
-            <p className="mt-1 text-sm text-[#6b625a]">
+            <span className="mt-3 block h-1 w-10 rounded-full bg-[var(--accent)] opacity-80" />
+            <p className="mt-3 text-sm text-[#6b625a]">
               로그인하려면 정보를 입력해주세요.
             </p>
           </div>
