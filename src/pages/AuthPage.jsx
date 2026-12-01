@@ -1,5 +1,5 @@
 // src/pages/AuthPage.jsx
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import {
   login,
@@ -8,6 +8,8 @@ import {
   findAccount,
   requestFindPassword,
   CHECK_EXISTING_TYPE,
+  openGoogleLoginPopup,
+  API_ORIGIN,
 } from "../api/authApi";
 import {
   VISA_OPTIONS,
@@ -82,7 +84,7 @@ const checkBtnClass =
 const fieldIconClass =
   "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9a9189] pointer-events-none";
 const socialBtnClass =
-  "flex items-center justify-center gap-2 py-3 rounded-xl bg-white/70 border border-black/10 text-sm font-semibold text-[#2a2118] hover:bg-white transition-colors";
+  "flex items-center justify-center gap-2 py-3 rounded-xl bg-white/70 border border-black/10 text-sm font-semibold text-[#2a2118] hover:bg-white transition-colors disabled:opacity-60";
 
 // Role -> đường dẫn điều hướng sau khi đăng nhập thành công
 const ROLE_REDIRECT = {
@@ -145,6 +147,10 @@ function AuthPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Google login (popup)
+  const [socialLoading, setSocialLoading] = useState(false);
+  const popupRef = useRef(null);
+
   // 계정(아이디) 찾기 전용 상태
   const [findData, setFindData] = useState(initialFindState);
   const [findLoading, setFindLoading] = useState(false);
@@ -173,6 +179,69 @@ function AuthPage() {
     formData.visa === "D_4_1" || formData.visa === "OTHER";
   // GPA는 위 비자 조건에 더해, TOPIK 등급을 "기타/모름"으로 선택한 경우에도 입력받지 않는다.
   const isGpaRestricted = isVisaAcademicRestricted || isTopikUnknown;
+
+  // Lưu token + điều hướng theo role. Dùng chung cho đăng nhập thường và Google.
+  const completeLogin = (accessToken, username) => {
+    localStorage.setItem("accessToken", accessToken);
+    localStorage.setItem("username", username);
+
+    // accessToken 안에 role이 들어있으므로 여기서 바로 디코딩해서 사용
+    const payload = decodeJwtPayload(accessToken);
+    const role = payload?.role;
+
+    if (role) {
+      localStorage.setItem("role", role);
+    }
+
+    // role에 맞는 페이지로 이동. 알 수 없는 role이면 기본적으로 /home
+    navigate(ROLE_REDIRECT[role] || "/home");
+  };
+
+  // Nhận kết quả đăng nhập Google từ popup (BE gọi window.opener.postMessage)
+  useEffect(() => {
+    if (!socialLoading) return;
+
+    const handleMessage = (event) => {
+      // Chỉ nhận message từ backend và từ đúng popup vừa mở
+      if (event.origin !== API_ORIGIN) return;
+      if (event.source !== popupRef.current) return;
+
+      const res = event.data;
+      if (!res || typeof res !== "object") return;
+
+      if (res.success && res.data?.accessToken) {
+        completeLogin(res.data.accessToken, res.data.username);
+      } else {
+        setError(res.message || "구글 로그인에 실패했습니다.");
+      }
+
+      popupRef.current?.close();
+      popupRef.current = null;
+      setSocialLoading(false);
+    };
+
+    // Người dùng tự đóng popup giữa chừng thì mở lại nút
+    const timer = setInterval(() => {
+      if (popupRef.current?.closed) {
+        popupRef.current = null;
+        setSocialLoading(false);
+      }
+    }, 500);
+
+    window.addEventListener("message", handleMessage);
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [socialLoading]);
+
+  // Đóng popup nếu rời khỏi trang khi đang đăng nhập
+  useEffect(() => {
+    return () => {
+      popupRef.current?.close();
+    };
+  }, []);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -283,20 +352,7 @@ function AuthPage() {
       if (mode === "login") {
         const result = await login(formData.username, formData.password);
         const { accessToken, username } = result.data;
-
-        localStorage.setItem("accessToken", accessToken);
-        localStorage.setItem("username", username);
-
-        // accessToken 안에 role이 들어있으므로 여기서 바로 디코딩해서 사용
-        const payload = decodeJwtPayload(accessToken);
-        const role = payload?.role;
-
-        if (role) {
-          localStorage.setItem("role", role);
-        }
-
-        // role에 맞는 페이지로 이동. 알 수 없는 role이면 기본적으로 /home
-        navigate(ROLE_REDIRECT[role] || "/home");
+        completeLogin(accessToken, username);
       } else {
         const result = await register({
           username: formData.username,
@@ -331,11 +387,26 @@ function AuthPage() {
     }
   };
 
-  // Google: backend chưa có API đăng nhập social nên chỉ báo thông báo.
-  // Khi có API thì thay nội dung hàm này.
+  // Đăng nhập social: mở popup tới backend, kết quả trả về qua postMessage
+  // (xem useEffect lắng nghe "message" ở trên).
   const handleSocialLogin = (provider) => {
     setSuccessMessage("");
-    setError(`${provider} 로그인은 아직 지원되지 않습니다.`);
+    setError("");
+
+    if (provider !== "Google") {
+      setError(`${provider} 로그인은 아직 지원되지 않습니다.`);
+      return;
+    }
+
+    const popup = openGoogleLoginPopup();
+
+    if (!popup) {
+      setError("팝업이 차단되었습니다. 팝업 허용 후 다시 시도해주세요.");
+      return;
+    }
+
+    popupRef.current = popup;
+    setSocialLoading(true);
   };
 
   const handleFindSubmit = async (e) => {
@@ -595,10 +666,11 @@ function AuthPage() {
             <button
               type="button"
               onClick={() => handleSocialLogin("Google")}
+              disabled={socialLoading}
               className={socialBtnClass}
             >
               <Icon.google className="w-4 h-4" />
-              Google로 계속하기
+              {socialLoading ? "Google 로그인 중..." : "Google로 계속하기"}
             </button>
 
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-[#7a7168]">

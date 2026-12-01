@@ -21,8 +21,29 @@ export async function login(username, password) {
   return result;
 }
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+export const API_ORIGIN = new URL(
+  API_BASE_URL || window.location.origin,
+  window.location.origin,
+).origin;
+
+const GOOGLE_AUTH_URL = `${API_BASE_URL}/oauth2/authorization/google`;
+
+export function openGoogleLoginPopup() {
+  const width = 480;
+  const height = 640;
+  const left = window.screenX + (window.outerWidth - width) / 2;
+  const top = window.screenY + (window.outerHeight - height) / 2;
+
+  return window.open(
+    GOOGLE_AUTH_URL,
+    "google-login",
+    `width=${width},height=${height},left=${left},top=${top}`,
+  );
+}
+
 export async function register(data) {
-  const response = await fetch(`${BASE_URL}/auth/registry`, {
+  const response = await fetch(`${BASE_URL}/api/auth/registry`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

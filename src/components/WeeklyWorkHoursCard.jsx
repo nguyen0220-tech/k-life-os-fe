@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 /**
  * WeeklyWorkHoursCard.jsx
@@ -15,6 +16,15 @@ import React from "react";
  *   < 80%        : xanh ngọc  (an toàn)
  *   80% – 100%   : cam        (sắp chạm giới hạn)
  *   > 100%       : đỏ         (vượt giới hạn)
+ *
+ * Các trạng thái hiển thị:
+ *   1. isLoading                      -> "불러오는 중..."
+ *   2. data == null                   -> "근무 시간 정보가 없습니다."
+ *   3. allowedWorkMinutes == null     -> (MỚI) chưa đủ thông tin để tính giờ
+ *                                        được phép: vẫn hiện số giờ đã làm +
+ *                                        yêu cầu nhập thêm thông tin
+ *                                        (link tới PROFILE_SETTING_PATH)
+ *   4. còn lại                        -> ring gauge như cũ
  * -----------------------------------------------------------------------
  */
 
@@ -22,6 +32,9 @@ const COLOR_OK = "#6E9C8F";
 const COLOR_WARN = "#D89B4A";
 const COLOR_OVER = "#C1502E";
 const COLOR_TRACK = "#EFE8D5";
+
+// Trang để người dùng bổ sung visa / TOPIK / GPA
+const PROFILE_SETTING_PATH = "/profile-setting";
 
 // ---------- Helpers ----------
 /** 750 phút -> "12시간 30분" | 720 -> "12시간" | 45 -> "45분" */
@@ -96,12 +109,68 @@ function Ring({ ratio, color, centerTop, centerBottom }) {
   );
 }
 
+// ---------- Trạng thái: chưa đủ thông tin để tính giờ được phép ----------
+function MissingInfoBody({ worked }) {
+  return (
+    <>
+      {/* Vòng tròn rỗng + số giờ đã làm ở giữa (không có % vì thiếu mẫu số) */}
+      <Ring
+        ratio={0}
+        color={COLOR_TRACK}
+        centerTop={toHoursText(worked ?? 0)}
+        centerBottom="시간 근무"
+      />
+
+      <dl className="mt-5 space-y-2 text-sm">
+        <div className="flex items-center justify-between">
+          <dt className="flex items-center gap-2 text-[#3C4557]">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: COLOR_OK }}
+            />
+            근무한 시간
+          </dt>
+          <dd className="font-serif text-[#1F2A44]">
+            {formatDuration(worked ?? 0)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between">
+          <dt className="flex items-center gap-2 text-[#3C4557]">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: COLOR_TRACK }}
+            />
+            주간 허용 시간 (주말 제외)
+          </dt>
+          <dd className="font-serif text-[#9A927C]">—</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 rounded-xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3">
+        <p className="text-xs leading-relaxed text-[#A24A2C]">
+          허용 근무시간을 확인할 수 없습니다. 비자, TOPIK 등급, 평점(GPA) 등
+          정보를 모두 입력해 주세요.
+        </p>
+        <Link
+          to={PROFILE_SETTING_PATH}
+          className="mt-2 inline-block rounded-full bg-[#1F2A44] px-3 py-1.5 text-xs font-medium text-[#F7F3EA] hover:bg-[#2C3A5C]"
+        >
+          정보 입력하러 가기
+        </Link>
+      </div>
+    </>
+  );
+}
+
 // =========================================================================
 
 export default function WeeklyWorkHoursCard({ data, isLoading }) {
   const allowed = data?.allowedWorkMinutes ?? null;
   const worked = data?.totalWorkMinutes ?? null;
   const message = data?.timeStatus?.trim();
+
+  // Có object data nhưng BE chưa xác định được giờ được phép (visa/TOPIK/GPA...)
+  const isMissingInfo = data != null && allowed === null;
 
   const hasData = allowed !== null && worked !== null;
   // allowed = 0 (chưa được phép làm thêm) -> tránh chia cho 0
@@ -123,12 +192,17 @@ export default function WeeklyWorkHoursCard({ data, isLoading }) {
         <h4 className="text-xs font-semibold tracking-wider text-[#9A927C]">
           이번 주 근무 시간
         </h4>
-        {hasData && (
+        {!isLoading && hasData && (
           <span
             className="rounded-full px-2 py-0.5 text-[10px] font-medium text-white"
             style={{ backgroundColor: tone.color }}
           >
             {tone.label}
+          </span>
+        )}
+        {!isLoading && isMissingInfo && (
+          <span className="rounded-full bg-[#FBEAE3] px-2 py-0.5 text-[10px] font-medium text-[#A24A2C]">
+            정보 필요
           </span>
         )}
       </div>
@@ -137,6 +211,8 @@ export default function WeeklyWorkHoursCard({ data, isLoading }) {
         <div className="grid h-[148px] place-items-center text-sm text-[#9A927C]">
           불러오는 중...
         </div>
+      ) : isMissingInfo ? (
+        <MissingInfoBody worked={worked} />
       ) : !hasData ? (
         <div className="rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
           근무 시간 정보가 없습니다.
