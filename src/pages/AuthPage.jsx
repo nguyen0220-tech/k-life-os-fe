@@ -220,18 +220,20 @@ function AuthPage() {
       setSocialLoading(false);
     };
 
-    // Người dùng tự đóng popup giữa chừng thì mở lại nút
-    const timer = setInterval(() => {
-      if (popupRef.current?.closed) {
+    // Không đọc được popup.closed (COOP của Google chặn), nên chỉ đặt
+    // timeout dự phòng để thoát trạng thái "đang đăng nhập".
+    const timer = setTimeout(
+      () => {
         popupRef.current = null;
         setSocialLoading(false);
-      }
-    }, 500);
+      },
+      3 * 60 * 1000,
+    );
 
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
-      clearInterval(timer);
+      clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socialLoading]);
@@ -666,7 +668,6 @@ function AuthPage() {
             <button
               type="button"
               onClick={() => handleSocialLogin("Google")}
-              disabled={socialLoading}
               className={socialBtnClass}
             >
               <Icon.google className="w-4 h-4" />
