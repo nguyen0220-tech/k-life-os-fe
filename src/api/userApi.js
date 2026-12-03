@@ -1,6 +1,9 @@
 // src/api/userApi.js
 import { client } from "./apolloApi.js";
-import { USERS_QUERY } from "../graphql-queries/userQueries";
+import {
+  USERS_QUERY,
+  ADMIN_DASHBOARD_QUERY,
+} from "../graphql-queries/userQueries";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -19,6 +22,19 @@ async function handleResponse(res) {
     throw new Error(message);
   }
   return body?.data;
+}
+
+/**
+ * 관리자 대시보드 조회
+ * @param {number} days - 조회 일수 (3, 7, 10, 14)
+ */
+export async function fetchAdminDashboard(days) {
+  const { data } = await client.query({
+    query: ADMIN_DASHBOARD_QUERY,
+    variables: { days },
+    fetchPolicy: "network-only",
+  });
+  return data.adminDashboard;
 }
 
 /**

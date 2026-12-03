@@ -922,4 +922,41 @@ export const Icon = {
       </g>
     </svg>
   ),
+
+  userPlus: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" strokeLinecap="round" />
+      <path d="M19 8v6M16 11h6" strokeLinecap="round" />
+    </svg>
+  ),
+
+  refresh: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <path
+        d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M4 4v4.5h4.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M4 13a8 8 0 0 0 14.3 4.6L20 15.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M20 20v-4.5h-4.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
 };
