@@ -173,12 +173,11 @@ function AuthPage() {
   const nextThemeKey = themeKey === "orange" ? "pink" : "orange";
 
   const today = new Date().toISOString().split("T")[0];
+  // TOPIK 등급이 "기타/모름"이면 TOPIK 유효기간만 입력받지 않는다. (GPA와는 무관)
   const isTopikUnknown = formData.topikLevel === "UNKNOW";
   // 비자 자체가 학업(GPA/학년) 정보와 무관한 경우 (어학연수 비자, 기타)
   const isVisaAcademicRestricted =
     formData.visa === "D_4_1" || formData.visa === "OTHER";
-  // GPA는 위 비자 조건에 더해, TOPIK 등급을 "기타/모름"으로 선택한 경우에도 입력받지 않는다.
-  const isGpaRestricted = isVisaAcademicRestricted || isTopikUnknown;
 
   // Lưu token + điều hướng theo role. Dùng chung cho đăng nhập thường và Google.
   const completeLogin = (accessToken, username) => {
@@ -252,7 +251,6 @@ function AuthPage() {
       const next = { ...prev, [name]: type === "checkbox" ? checked : value };
       if (name === "topikLevel" && value === "UNKNOW") {
         next.topikExpire = "";
-        next.gpa = "";
       }
       if (name === "visa" && (value === "D_4_1" || value === "OTHER")) {
         next.gpa = "";
@@ -369,7 +367,7 @@ function AuthPage() {
           topikExpire:
             formData.topikLevel === "UNKNOW" ? null : formData.topikExpire,
           gpa:
-            isGpaRestricted || formData.gpa === ""
+            isVisaAcademicRestricted || formData.gpa === ""
               ? null
               : parseFloat(formData.gpa),
           academicYear: isVisaAcademicRestricted ? null : formData.academicYear,
@@ -937,17 +935,15 @@ function AuthPage() {
                   placeholder="GPA (0.0 ~ 4.5)"
                   value={formData.gpa}
                   onChange={handleChange}
-                  disabled={isGpaRestricted}
+                  disabled={isVisaAcademicRestricted}
                   className={`${inputClass} pl-10 ${
-                    isGpaRestricted ? disabledInputClass : ""
+                    isVisaAcademicRestricted ? disabledInputClass : ""
                   }`}
                 />
               </div>
-              {isGpaRestricted && (
+              {isVisaAcademicRestricted && (
                 <p className="text-xs text-[var(--accent)] px-1">
-                  {isVisaAcademicRestricted
-                    ? "해당 비자는 GPA 입력이 필요하지 않습니다"
-                    : "TOPIK 등급이 기타/모름인 경우 GPA 입력이 필요하지 않습니다"}
+                  해당 비자는 GPA 입력이 필요하지 않습니다
                 </p>
               )}
             </div>

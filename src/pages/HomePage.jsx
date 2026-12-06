@@ -12,7 +12,7 @@ import ExpiryMeter from "../components/ExpiryMeter";
  * Page này được render qua <Outlet /> của AppShell (layout route), nên
  * KHÔNG tự bọc AppShell nữa. Navbar + sidebar trái (avatar + menu) do
  * AppShell lo. HomePage chỉ trả về:
- *   - <main>  : 오늘의 수업 + Lịch/Memo (+ thông tin visa/giờ làm/học vấn ở < xl)
+ *   - <main>  : 오늘의 수업 + Lịch (+ thông tin visa/giờ làm/học vấn ở < xl)
  *   - <aside> : Visa, giờ làm thêm, học vấn (>= xl)
  * Dùng Fragment để <main>/<aside> là con trực tiếp của container flex trong AppShell.
  *
@@ -29,11 +29,10 @@ import ExpiryMeter from "../components/ExpiryMeter";
  * lại theo tháng đang xem (`monthHolidays`) trước khi hiển thị.
  *
  * Lịch hiển thị theo thứ tự Thứ Hai -> Chủ Nhật (cột cuối = Chủ Nhật).
- * Phần memo lịch vẫn là state cục bộ (chưa có API) — xem TODO bên dưới.
  *
  * RESPONSIVE (thông tin bên phải):
  *   - >= xl: cột sidebar phải cố định.
- *   - < xl: cột phải ẩn, nội dung render lại DƯỚI phần lịch/memo (`renderProfileInfo`).
+ *   - < xl: cột phải ẩn, nội dung render lại DƯỚI phần lịch (`renderProfileInfo`).
  * -----------------------------------------------------------------------
  */
 
@@ -264,15 +263,11 @@ export default function HomePage() {
   const [selectedKey, setSelectedKey] = useState(
     toKey(today.getFullYear(), today.getMonth(), today.getDate()),
   );
-  const [draftMemo, setDraftMemo] = useState("");
-  // TODO: 실제 메모 API 연동 시 이 부분을 교체 (user + 조회 중인 월 기준으로 fetch)
-  const [memosByDay, setMemosByDay] = useState({});
 
   const weeks = useMemo(
     () => buildMonthGrid(viewYear, viewMonth),
     [viewYear, viewMonth],
   );
-  const selectedMemos = memosByDay[selectedKey] || [];
 
   // --- 공휴일 (보고 있는 달 기준으로 조회) ---
   const yearMonth = useMemo(
@@ -330,19 +325,7 @@ export default function HomePage() {
     setSelectedKey(toKey(viewYear, viewMonth, day));
   }
 
-  // "메모 추가" — 아직 백엔드 미연동, 로컬 state 데모용
-  function addMemo() {
-    const text = draftMemo.trim();
-    if (!text) return;
-    setMemosByDay((prev) => {
-      const list = prev[selectedKey] || [];
-      return { ...prev, [selectedKey]: [...list, text] };
-    });
-    setDraftMemo("");
-  }
-
   const isLanguageVisa = LANGUAGE_VISAS.has(dashboard.visa);
-  const selectedHolidayName = holidayMap.get(selectedKey);
   const hasTopik = !isNoTopik(dashboard.topikLevel);
 
   // ---------------------------------------------------------------------
@@ -439,7 +422,7 @@ export default function HomePage() {
 
   return (
     <>
-      {/* ============ CENTER: 오늘의 수업 + 개인 일정 / 메모 ============ */}
+      {/* ============ CENTER: 오늘의 수업 + 달력 ============ */}
       <main className="min-w-0 flex-1">
         {dashboardError && (
           <div className="mb-4 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
@@ -515,7 +498,6 @@ export default function HomePage() {
                 cell.day === today.getDate() &&
                 viewMonth === today.getMonth() &&
                 viewYear === today.getFullYear();
-              const hasMemo = cell.inMonth && memosByDay[key]?.length > 0;
               const columnIndex = idx % 7; // 0 = 월요일 ... 6 = 일요일
               const isSunday = columnIndex === SUNDAY_COLUMN;
               const holidayName = cell.inMonth ? holidayMap.get(key) : null;
@@ -536,12 +518,6 @@ export default function HomePage() {
                   `}
                 >
                   {cell.day}
-                  {hasMemo && (
-                    <span
-                      className={`absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full
-                        ${isSelected ? "bg-[#F7F3EA]" : "bg-[#C1502E]"}`}
-                    />
-                  )}
                 </button>
               );
             })}
@@ -558,57 +534,6 @@ export default function HomePage() {
               ))}
             </div>
           )}
-        </div>
-
-        {/* Memo panel for selected day */}
-        <div className="mt-5 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 font-serif text-lg text-[#1F2A44]">
-              메모 · {selectedKey}
-              {selectedHolidayName && (
-                <span className="rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
-                  {selectedHolidayName}
-                </span>
-              )}
-            </h3>
-            <span className="rounded-full bg-[#EFE8D5] px-2.5 py-0.5 text-[11px] font-mono text-[#9A927C]">
-              기능 7 — 메모 수정/삭제
-            </span>
-          </div>
-
-          <ul className="mb-4 space-y-2">
-            {selectedMemos.length === 0 && (
-              <li className="rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
-                이 날짜에 등록된 메모가 없습니다.
-              </li>
-            )}
-            {selectedMemos.map((m, i) => (
-              <li
-                key={i}
-                className="flex items-center gap-3 rounded-xl border border-[#E3DAC4] bg-[#FCFAF3] px-4 py-2.5 text-sm"
-              >
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#6E9C8F]" />
-                {m}
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex items-center gap-2">
-            <input
-              value={draftMemo}
-              onChange={(e) => setDraftMemo(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && addMemo()}
-              placeholder="이 날짜에 대한 메모를 입력하세요..."
-              className="flex-1 rounded-xl border border-[#E3DAC4] bg-white px-4 py-2.5 text-sm outline-none focus:border-[#6E9C8F]"
-            />
-            <button
-              onClick={addMemo}
-              className="flex items-center gap-1.5 rounded-xl bg-[#1F2A44] px-4 py-2.5 text-sm font-medium text-[#F7F3EA] hover:bg-[#2C3A5C]"
-            >
-              <Icon.plus className="h-4 w-4" />
-              추가
-            </button>
-          </div>
         </div>
 
         {/* ============ MOBILE/TABLET (< xl): 학생 정보 dưới lịch ============ */}
