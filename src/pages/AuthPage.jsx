@@ -71,8 +71,9 @@ const THEMES = {
 const HEADING_FONT_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap');`;
 
 // ===== Shared light theme classes (màu nhấn lấy từ biến --accent) =====
+// Lưu ý: input/select dùng text-base (16px) để iOS Safari không tự zoom khi focus.
 const inputClass =
-  "w-full px-4 py-3 rounded-xl bg-white/70 border border-black/10 text-[#2a2118] placeholder-[#9a9189] text-sm outline-none transition-colors focus:border-[var(--accent)] focus:bg-white";
+  "w-full px-4 py-3 rounded-xl bg-white/70 border border-black/10 text-[#2a2118] placeholder-[#9a9189] text-base outline-none transition-colors focus:border-[var(--accent)] focus:bg-white";
 const disabledInputClass =
   "bg-black/[0.03] text-[#b0a89f] cursor-not-allowed border-black/5";
 const primaryBtnClass =
