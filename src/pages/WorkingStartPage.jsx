@@ -1262,6 +1262,7 @@ export default function WorkStartPage() {
                   </div>
                 </div>
 
+                {/* Lưu ý: input/textarea dùng text-base (16px) để iOS Safari không tự zoom khi focus. */}
                 <label className="block text-xs text-[#9A927C]">
                   연장 근무(분)
                   <input
@@ -1289,7 +1290,7 @@ export default function WorkStartPage() {
                         sanitizeDigits(e.target.value),
                       )
                     }
-                    className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                    className="mt-1 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-base text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
                   />
                 </label>
 
@@ -1300,7 +1301,7 @@ export default function WorkStartPage() {
                     placeholder="특이사항이 있다면 적어주세요"
                     value={form.note}
                     onChange={(e) => updateForm("note", e.target.value)}
-                    className="mt-1 w-full resize-none rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
+                    className="mt-1 w-full resize-none rounded-xl border border-[#E3DAC4] bg-white px-3 py-2 text-base text-[#1F2A44] focus:outline-none focus:ring-2 focus:ring-[#D89B4A]"
                   />
                 </label>
 

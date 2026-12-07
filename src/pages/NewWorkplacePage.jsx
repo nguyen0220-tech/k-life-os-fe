@@ -113,10 +113,11 @@ function Field({ label, required, hint, icon: FieldIcon, children }) {
   );
 }
 
+// Lưu ý: input/select/textarea dùng text-base (16px) để iOS Safari không tự zoom khi focus.
 const inputClass =
-  "w-full rounded-xl border border-[#E3DAC4] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#6E9C8F]";
+  "w-full rounded-xl border border-[#E3DAC4] bg-white px-3.5 py-2.5 text-base outline-none focus:border-[#6E9C8F]";
 const inputDisabledClass =
-  "w-full rounded-xl border border-[#E3DAC4] bg-[#F4F0E5] px-3.5 py-2.5 text-sm outline-none opacity-70 cursor-not-allowed";
+  "w-full rounded-xl border border-[#E3DAC4] bg-[#F4F0E5] px-3.5 py-2.5 text-base outline-none opacity-70 cursor-not-allowed";
 
 function TextInput(props) {
   return <input {...props} className={inputClass} />;

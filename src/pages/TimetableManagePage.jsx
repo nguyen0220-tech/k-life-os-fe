@@ -164,10 +164,10 @@ function validateCourse(form) {
 }
 
 const FIELD_CLASS =
-  "h-10 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 text-sm text-[#1F2A44] outline-none transition focus:border-[#1F2A44] focus:ring-2 focus:ring-[#1F2A44]/15 disabled:opacity-60";
+  "h-10 w-full rounded-xl border border-[#E3DAC4] bg-white px-3 text-base text-[#1F2A44] outline-none transition focus:border-[#1F2A44] focus:ring-2 focus:ring-[#1F2A44]/15 disabled:opacity-60";
 
 const SMALL_FIELD_CLASS =
-  "h-9 w-full rounded-lg border border-[#E3DAC4] bg-white px-2.5 text-sm text-[#1F2A44] outline-none transition focus:border-[#1F2A44] focus:ring-2 focus:ring-[#1F2A44]/15 disabled:opacity-60";
+  "h-9 w-full rounded-lg border border-[#E3DAC4] bg-white px-2.5 text-base text-[#1F2A44] outline-none transition focus:border-[#1F2A44] focus:ring-2 focus:ring-[#1F2A44]/15 disabled:opacity-60";
 
 // Nhãn nhỏ phía trên mỗi ô nhập, kèm icon
 function FieldLabel({ icon: IconCmp, children }) {

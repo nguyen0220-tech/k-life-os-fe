@@ -66,6 +66,14 @@ const ACADEMIC_YEAR_LABELS = {
   UNKNOWN: "UNKNOWN",
 };
 
+// Lưu ý: input/select dùng text-base (16px) để iOS Safari không tự zoom khi focus.
+const fieldClass =
+  "w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-base text-[#212A3B]";
+const modalFieldClass =
+  "mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-base text-[#212A3B]";
+const labelFieldClass =
+  "mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-base text-[#212A3B]";
+
 function daysUntil(dateStr) {
   if (!dateStr) return null;
   const target = new Date(dateStr);
@@ -273,7 +281,7 @@ function PasswordChangeModal({
               value={form.oldPassword}
               onChange={(e) => onChange({ oldPassword: e.target.value })}
               required
-              className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#212A3B]"
+              className={modalFieldClass}
             />
           </label>
 
@@ -285,7 +293,7 @@ function PasswordChangeModal({
               value={form.newPassword}
               onChange={(e) => onChange({ newPassword: e.target.value })}
               required
-              className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#212A3B]"
+              className={modalFieldClass}
             />
           </label>
           <p className="text-xs text-[#9A927C]">
@@ -300,7 +308,7 @@ function PasswordChangeModal({
               value={form.confirmPassword}
               onChange={(e) => onChange({ confirmPassword: e.target.value })}
               required
-              className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-white px-3 py-2 text-sm text-[#212A3B]"
+              className={modalFieldClass}
             />
           </label>
 
@@ -609,7 +617,7 @@ export default function ProfileSettingPage() {
                     onChange={(e) =>
                       setInfoForm((f) => ({ ...f, lastName: e.target.value }))
                     }
-                    className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                    className={labelFieldClass}
                   />
                 </label>
                 <label className="text-xs text-[#8B8471]">
@@ -620,7 +628,7 @@ export default function ProfileSettingPage() {
                     onChange={(e) =>
                       setInfoForm((f) => ({ ...f, firstName: e.target.value }))
                     }
-                    className="mt-1 w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                    className={labelFieldClass}
                   />
                 </label>
               </div>
@@ -660,7 +668,7 @@ export default function ProfileSettingPage() {
                   onChange={(e) =>
                     setVisaForm((f) => ({ ...f, visa: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  className={fieldClass}
                 >
                   <option value="">비자 종류 선택</option>
                   {Object.entries(VISA_LABELS).map(([value, label]) => (
@@ -675,7 +683,7 @@ export default function ProfileSettingPage() {
                   onChange={(e) =>
                     setVisaForm((f) => ({ ...f, visaExpire: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  className={fieldClass}
                 />
               </div>
             ) : (
@@ -737,7 +745,7 @@ export default function ProfileSettingPage() {
                 <select
                   value={studyForm.topikLevel}
                   onChange={(e) => handleStudyTopikLevelChange(e.target.value)}
-                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  className={fieldClass}
                 >
                   <option value="">TOPIK 등급 선택</option>
                   {Object.entries(TOPIK_LABELS).map(([value, label]) => (
@@ -753,7 +761,7 @@ export default function ProfileSettingPage() {
                     setStudyForm((f) => ({ ...f, topikExpire: e.target.value }))
                   }
                   disabled={isTopikUnknown}
-                  className={`w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B] ${
+                  className={`${fieldClass} ${
                     isTopikUnknown
                       ? "cursor-not-allowed bg-[#EDE7D6] text-[#9A927C]"
                       : ""
@@ -774,7 +782,7 @@ export default function ProfileSettingPage() {
                   onChange={(e) =>
                     setStudyForm((f) => ({ ...f, gpa: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  className={fieldClass}
                 />
 
                 <select
@@ -785,7 +793,7 @@ export default function ProfileSettingPage() {
                       academicYear: e.target.value,
                     }))
                   }
-                  className="w-full rounded-lg border border-[#E3DAC4] bg-[#F7F3EA] px-3 py-2 text-sm text-[#212A3B]"
+                  className={fieldClass}
                 >
                   <option value="">학년 선택</option>
                   {Object.entries(ACADEMIC_YEAR_LABELS).map(

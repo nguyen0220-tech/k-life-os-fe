@@ -18,8 +18,9 @@ const cardClass =
 const goldText = "text-[#e8c682]";
 const dangerBtnClass =
   "flex items-center gap-1.5 px-4 py-2 min-h-11 rounded-lg text-sm font-medium whitespace-nowrap text-[#f2ead9] border border-white/15 hover:border-red-400/60 hover:text-red-400 transition-colors disabled:opacity-50 disabled:hover:border-white/15 disabled:hover:text-[#f2ead9]";
+// Lưu ý: input/textarea dùng text-base (16px) để iOS Safari không tự zoom khi focus.
 const inputClass =
-  "px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-[#f2ead9] placeholder-[#6b7178] text-sm outline-none transition-colors focus:border-[#e8c682] focus:bg-white/10";
+  "px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-[#f2ead9] placeholder-[#6b7178] text-base outline-none transition-colors focus:border-[#e8c682] focus:bg-white/10";
 const outlineBtnClass =
   "px-4 py-3 text-sm font-medium text-[#e8c682] border border-[#e8c682]/50 rounded-lg hover:bg-[#e8c682]/10 whitespace-nowrap disabled:opacity-50 transition-colors";
 const solidGoldBtnClass =
