@@ -19,7 +19,7 @@ const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 export default function AnimatedNumber({
   value,
   format = (v) => String(Math.round(v)),
-  duration = 1000,
+  duration = 750,
 }) {
   const target = Number.isFinite(value) ? value : 0;
   const [display, setDisplay] = useState(0);

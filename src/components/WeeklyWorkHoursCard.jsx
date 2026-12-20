@@ -1,44 +1,55 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
-/**
- * WeeklyWorkHoursCard.jsx
- * -----------------------------------------------------------------------
- * Hiển thị thời gian làm thêm trong tuần của du học sinh dưới dạng
- * biểu đồ vòng (ring gauge) + thanh thông tin.
- *
- * Props:
- *   data      : { allowedWorkMinutes, totalWorkMinutes, timeStatus } | null
- *   isLoading : boolean
- *
- * BE trả về đơn vị PHÚT -> component tự đổi sang GIỜ để hiển thị.
- * Màu theo mức sử dụng:
- *   < 80%        : xanh ngọc  (an toàn)
- *   80% – 100%   : cam        (sắp chạm giới hạn)
- *   > 100%       : đỏ         (vượt giới hạn)
- *
- * Các trạng thái hiển thị:
- *   1. isLoading                      -> "불러오는 중..."
- *   2. data == null                   -> "근무 시간 정보가 없습니다."
- *   3. allowedWorkMinutes == null     -> (MỚI) chưa đủ thông tin để tính giờ
- *                                        được phép: vẫn hiện số giờ đã làm +
- *                                        yêu cầu nhập thêm thông tin
- *                                        (link tới PROFILE_SETTING_PATH)
- *   4. còn lại                        -> ring gauge như cũ
- * -----------------------------------------------------------------------
- */
-
-const COLOR_OK = "#6E9C8F";
-const COLOR_WARN = "#D89B4A";
-const COLOR_OVER = "#C1502E";
-const COLOR_TRACK = "#EFE8D5";
-
 // Trang để người dùng bổ sung visa / TOPIK / GPA
 const PROFILE_SETTING_PATH = "/profile-setting";
 
+/**
+ * WeeklyWorkHoursCard.jsx
+ * -----------------------------------------------------------------------
+ * Vòng tròn giờ làm thêm trong tuần: hoàn thành + dự kiến so với giờ được phép.
+ *
+ * Props:
+ *   summary   : { allowedWorkMinutes, completedWorkMinutes, plannedWorkMinutes } | null
+ *               (week.workSummary, đơn vị PHÚT)
+ *   isLoading : boolean
+ *
+ * Mức sử dụng = (completed + planned) / allowed
+ *   < 80%        : 여유 (xanh)
+ *   80% – 100%   : 주의 (cam)
+ *   > 100%       : 초과 (đỏ)
+ * -----------------------------------------------------------------------
+ */
+
+const COLOR_TRACK = "#EFE8D5";
+
+const TONES = {
+  ok: {
+    label: "여유",
+    badgeBg: "#DDEBE5",
+    badgeText: "#4E7C6E",
+    done: "#1F2A44",
+    planned: "#AAC7BE",
+  },
+  warn: {
+    label: "주의",
+    badgeBg: "#F8EBD3",
+    badgeText: "#9A6A1E",
+    done: "#1F2A44",
+    planned: "#E8C38A",
+  },
+  over: {
+    label: "초과",
+    badgeBg: "#FBEAE3",
+    badgeText: "#A24A2C",
+    done: "#A24A2C",
+    planned: "#E3A793",
+  },
+};
+
 // ---------- Helpers ----------
-/** 750 phút -> "12시간 30분" | 720 -> "12시간" | 45 -> "45분" */
-function formatDuration(minutes) {
+/** 750 -> "12시간 30분" | 720 -> "12시간" | 45 -> "45분" */
+export function formatDuration(minutes) {
   if (minutes == null) return "—";
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
@@ -47,36 +58,37 @@ function formatDuration(minutes) {
   return `${h}시간 ${m}분`;
 }
 
-/** 750 phút -> "12.5" (dùng cho số lớn ở giữa vòng tròn) */
+/** 750 -> "12.5" | 720 -> "12" */
 function toHoursText(minutes) {
-  if (minutes == null) return "—";
-  const hours = minutes / 60;
+  const hours = (minutes ?? 0) / 60;
   return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 }
 
-function getTone(ratio) {
-  if (ratio > 1) return { color: COLOR_OVER, label: "초과" };
-  if (ratio >= 0.8) return { color: COLOR_WARN, label: "주의" };
-  return { color: COLOR_OK, label: "여유" };
+function getToneKey(ratio) {
+  if (ratio > 1) return "over";
+  if (ratio >= 0.8) return "warn";
+  return "ok";
 }
 
-// ---------- Ring gauge (SVG thuần, không cần thư viện) ----------
-function Ring({ ratio, color, centerTop, centerBottom }) {
-  const size = 148;
-  const stroke = 14;
+// ---------- Donut (SVG thuần) ----------
+function Donut({ completed, planned, base, tone, centerTop, centerBottom }) {
+  const size = 190;
+  const stroke = 26;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const clamped = Math.min(Math.max(ratio, 0), 1);
+
+  const completedLen = base > 0 ? (completed / base) * c : 0;
+  const plannedLen = base > 0 ? (planned / base) * c : 0;
 
   return (
-    <div className="relative mx-auto h-[148px] w-[148px]">
+    <div className="relative mx-auto h-[190px] w-[190px]">
       <svg
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         className="-rotate-90"
         role="img"
-        aria-label={`주간 근무 ${Math.round(ratio * 100)}%`}
+        aria-label={`완료 ${toHoursText(completed)}시간, 예정 ${toHoursText(planned)}시간`}
       >
         <circle
           cx={size / 2}
@@ -86,25 +98,62 @@ function Ring({ ratio, color, centerTop, centerBottom }) {
           stroke={COLOR_TRACK}
           strokeWidth={stroke}
         />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - clamped)}
-          className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
-        />
+        {/* Phần dự kiến: bắt đầu ngay sau phần hoàn thành */}
+        {plannedLen > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={tone.planned}
+            strokeWidth={stroke}
+            strokeDasharray={`${plannedLen} ${c - plannedLen}`}
+            strokeDashoffset={-completedLen}
+            className="transition-[stroke-dasharray,stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
+          />
+        )}
+        {/* Phần hoàn thành */}
+        {completedLen > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={tone.done}
+            strokeWidth={stroke}
+            strokeDasharray={`${completedLen} ${c - completedLen}`}
+            className="transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none"
+          />
+        )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-serif text-3xl leading-none text-[#1F2A44]">
+        <span className="font-serif text-3xl font-semibold leading-none text-[#1F2A44]">
           {centerTop}
         </span>
-        <span className="mt-1 text-[11px] text-[#9A927C]">{centerBottom}</span>
+        <span className="mt-1.5 text-[11px] text-[#6B6450]">
+          {centerBottom}
+        </span>
       </div>
+    </div>
+  );
+}
+
+function LegendRow({ color, label, value, valueColor }) {
+  return (
+    <div className="flex items-center justify-between">
+      <dt className="flex items-center gap-2 text-[#3C4557]">
+        <span
+          className="h-2.5 w-2.5 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+        {label}
+      </dt>
+      <dd
+        className="font-semibold text-[#1F2A44]"
+        style={valueColor ? { color: valueColor } : undefined}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -113,37 +162,28 @@ function Ring({ ratio, color, centerTop, centerBottom }) {
 function MissingInfoBody({ worked }) {
   return (
     <>
-      {/* Vòng tròn rỗng + số giờ đã làm ở giữa (không có % vì thiếu mẫu số) */}
-      <Ring
-        ratio={0}
-        color={COLOR_TRACK}
-        centerTop={toHoursText(worked ?? 0)}
-        centerBottom="시간 근무"
+      {/* Vòng tròn rỗng + số giờ đã làm ở giữa (không có mẫu số) */}
+      <Donut
+        completed={0}
+        planned={0}
+        base={0}
+        tone={TONES.ok}
+        centerTop={`${toHoursText(worked)}h`}
+        centerBottom="근무 완료"
       />
 
-      <dl className="mt-5 space-y-2 text-sm">
-        <div className="flex items-center justify-between">
-          <dt className="flex items-center gap-2 text-[#3C4557]">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: COLOR_OK }}
-            />
-            근무한 시간
-          </dt>
-          <dd className="font-serif text-[#1F2A44]">
-            {formatDuration(worked ?? 0)}
-          </dd>
-        </div>
-        <div className="flex items-center justify-between">
-          <dt className="flex items-center gap-2 text-[#3C4557]">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: COLOR_TRACK }}
-            />
-            주간 허용 시간 (주말 제외)
-          </dt>
-          <dd className="font-serif text-[#9A927C]">—</dd>
-        </div>
+      <dl className="mt-5 space-y-2.5 text-sm">
+        <LegendRow
+          color={TONES.ok.done}
+          label="근무한 시간"
+          value={formatDuration(worked)}
+        />
+        <LegendRow
+          color={COLOR_TRACK}
+          label="주간 허용 시간"
+          value="—"
+          valueColor="#9A927C"
+        />
       </dl>
 
       <div className="mt-4 rounded-xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3">
@@ -164,117 +204,87 @@ function MissingInfoBody({ worked }) {
 
 // =========================================================================
 
-export default function WeeklyWorkHoursCard({ data, isLoading }) {
-  const allowed = data?.allowedWorkMinutes ?? null;
-  const worked = data?.totalWorkMinutes ?? null;
-  const message = data?.timeStatus?.trim();
+export default function WeeklyWorkHoursCard({ summary, isLoading }) {
+  // summary null hoặc allowedWorkMinutes null: BE chưa xác định được giờ được phép
+  const allowedRaw = summary?.allowedWorkMinutes ?? null;
+  const isMissingInfo = allowedRaw === null;
+  const allowed = allowedRaw ?? 0;
+  const completed = summary?.completedWorkMinutes ?? 0;
+  const planned = summary?.plannedWorkMinutes ?? 0;
 
-  // Có object data nhưng BE chưa xác định được giờ được phép (visa/TOPIK/GPA...)
-  const isMissingInfo = data != null && allowed === null;
-
-  const hasData = allowed !== null && worked !== null;
+  const used = completed + planned;
   // allowed = 0 (chưa được phép làm thêm) -> tránh chia cho 0
-  const ratio = hasData
-    ? allowed > 0
-      ? worked / allowed
-      : worked > 0
-        ? 2
-        : 0
-    : 0;
-  const tone = getTone(ratio);
+  const ratio = allowed > 0 ? used / allowed : used > 0 ? 2 : 0;
+  const tone = TONES[getToneKey(ratio)];
 
-  const remaining = hasData ? Math.max(allowed - worked, 0) : null;
-  const over = hasData ? Math.max(worked - allowed, 0) : 0;
+  const remaining = allowed - used;
+  const isOver = remaining < 0;
+
+  // Vòng tròn đầy khi vượt giờ; nếu không thì thang = giờ được phép
+  const base = Math.max(allowed, used);
 
   return (
     <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h4 className="text-xs font-semibold tracking-wider text-[#9A927C]">
+        <h4 className="text-xs font-semibold text-[#6B6450]">
           이번 주 근무 시간
         </h4>
-        {!isLoading && hasData && (
+        {!isLoading && !isMissingInfo && (
           <span
-            className="rounded-full px-2 py-0.5 text-[10px] font-medium text-white"
-            style={{ backgroundColor: tone.color }}
+            className="rounded-full px-2.5 py-0.5 text-[10px] font-medium"
+            style={{ backgroundColor: tone.badgeBg, color: tone.badgeText }}
           >
             {tone.label}
           </span>
         )}
         {!isLoading && isMissingInfo && (
-          <span className="rounded-full bg-[#FBEAE3] px-2 py-0.5 text-[10px] font-medium text-[#A24A2C]">
+          <span className="rounded-full bg-[#FBEAE3] px-2.5 py-0.5 text-[10px] font-medium text-[#A24A2C]">
             정보 필요
           </span>
         )}
       </div>
 
       {isLoading ? (
-        <div className="grid h-[148px] place-items-center text-sm text-[#9A927C]">
+        <div className="grid h-[190px] place-items-center text-sm text-[#9A927C]">
           불러오는 중...
         </div>
       ) : isMissingInfo ? (
-        <MissingInfoBody worked={worked} />
-      ) : !hasData ? (
-        <div className="rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
-          근무 시간 정보가 없습니다.
-        </div>
+        <MissingInfoBody worked={completed} />
       ) : (
         <>
-          <Ring
-            ratio={ratio}
-            color={tone.color}
-            centerTop={`${Math.round(ratio * 100)}%`}
-            centerBottom={`${toHoursText(worked)} / ${toHoursText(allowed)}시간`}
+          <Donut
+            completed={completed}
+            planned={planned}
+            base={base}
+            tone={tone}
+            centerTop={`${toHoursText(used)} / ${toHoursText(allowed)}h`}
+            centerBottom="완료 + 예정"
           />
 
-          <dl className="mt-5 space-y-2 text-sm">
-            <div className="flex items-center justify-between">
-              <dt className="flex items-center gap-2 text-[#3C4557]">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: tone.color }}
-                />
-                근무한 시간
-              </dt>
-              <dd className="font-serif text-[#1F2A44]">
-                {formatDuration(worked)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="flex items-center gap-2 text-[#3C4557]">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: COLOR_TRACK }}
-                />
-                주간 허용 시간 (주말 제외)
-              </dt>
-              <dd className="font-serif text-[#1F2A44]">
-                {formatDuration(allowed)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between border-t border-[#E3DAC4] pt-2">
-              <dt className="text-[#3C4557]">
-                {over > 0 ? "초과 시간" : "남은 시간"}
-              </dt>
-              <dd
-                className="font-serif"
-                style={{ color: over > 0 ? COLOR_OVER : "#1F2A44" }}
-              >
-                {formatDuration(over > 0 ? over : remaining)}
-              </dd>
+          <dl className="mt-5 space-y-2.5 text-sm">
+            <LegendRow
+              color={tone.done}
+              label="완료"
+              value={formatDuration(completed)}
+            />
+            <LegendRow
+              color={tone.planned}
+              label="예정"
+              value={formatDuration(planned)}
+            />
+            <div className="border-t border-[#E3DAC4] pt-2.5">
+              <LegendRow
+                color="transparent"
+                label={isOver ? "초과 시간" : "남은 시간"}
+                value={formatDuration(Math.abs(remaining))}
+                valueColor={isOver ? "#A24A2C" : undefined}
+              />
             </div>
           </dl>
 
-          {message && (
-            <p
-              className="mt-4 rounded-xl px-3 py-2 text-xs leading-relaxed"
-              style={{
-                backgroundColor: `${tone.color}1A`, // ~10% opacity
-                color: tone.color,
-              }}
-            >
-              {message}
-            </p>
-          )}
+          <p className="mt-3 text-[11px] leading-relaxed text-[#9A927C]">
+            허용 시간은 프로필(비자·TOPIK·학년)로 자동 계산됩니다.
+          </p>
         </>
       )}
     </div>
