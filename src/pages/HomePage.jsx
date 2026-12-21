@@ -117,17 +117,10 @@ function dayNumber(dateStr) {
   return Number(dateStr.split("-")[2]);
 }
 
-/** "13:28:00" -> phút trong ngày */
-function toMinutes(t) {
-  const [h, m] = String(t).split(":").map(Number);
-  return h * 60 + (m || 0);
-}
-
-/** Số giờ của 1 ca (có xử lý ca qua đêm: 13:28 -> 01:28 = 12h) */
+/** durationMinutes (server tính sẵn) -> "3" | "12" | "1.5" */
 function shiftHours(shift) {
-  let diff = toMinutes(shift.endTime) - toMinutes(shift.startTime);
-  if (shift.endsNextDay || diff <= 0) diff += 24 * 60;
-  const hours = diff / 60;
+  if (shift.durationMinutes == null) return "—";
+  const hours = shift.durationMinutes / 60;
   return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 }
 
@@ -184,14 +177,14 @@ function ShiftChip({ shift }) {
         title={`${title} · 시간 조정`}
         className={`${className} hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2A44]`}
       >
-        {shift.workPlace} · {hours}h
+        {hours}h · {shift.workPlace}
       </Link>
     );
   }
 
   return (
     <div title={title} className={className}>
-      {shift.workPlace} · {hours}h
+      {hours}h · {shift.workPlace}
     </div>
   );
 }

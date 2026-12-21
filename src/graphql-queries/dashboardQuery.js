@@ -56,6 +56,7 @@ export const HOME_DASHBOARD_QUERY = gql`
             workPlace
             startTime
             endTime
+            durationMinutes
             status
             conflictCourse
             conflictShift
