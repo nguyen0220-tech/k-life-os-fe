@@ -13,11 +13,11 @@ export default function ToggleSwitch({
       className={`flex items-center justify-between gap-4 py-2.5 ${disabled ? "opacity-50" : ""}`}
     >
       <span className="pr-4">
-        <span className="block text-sm font-medium text-[#3C4557]">
+        <span className="block text-sm font-medium text-[#4a4239]">
           {label}
         </span>
         {description && (
-          <span className="block text-xs text-[#9A927C]">{description}</span>
+          <span className="block text-xs text-[#7a7168]">{description}</span>
         )}
       </span>
       <button
@@ -25,7 +25,7 @@ export default function ToggleSwitch({
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-[#6E9C8F]" : "bg-[#D8CFB6]"
+          checked ? "bg-[var(--accent,#c9683a)]" : "bg-black/15"
         }`}
       >
         <span

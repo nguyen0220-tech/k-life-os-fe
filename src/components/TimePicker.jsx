@@ -2,38 +2,43 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
+import { THEMES, COLORS, DEFAULT_THEME } from "./theme";
 
 /**
- * TimePicker 12 giờ (오전/오후) với 2 chế độ:
- *  - "dial":     chọn bằng đồng hồ quay (giờ -> phút)
- *  - "keyboard": nhập số trực tiếp
+ * TimePicker 12 giờ (오전/오후), 2 chế độ "dial" và "keyboard".
  *
  * Props
- *  open            boolean   hiện/ẩn hộp thoại
- *  value           "HH:mm"   giá trị 24h ban đầu (mặc định: giờ hiện tại)
- *  onConfirm(v)    gọi khi bấm 확인, v là "HH:mm" (24h)
- *  onCancel()      gọi khi bấm 취소 / nhấn Esc / bấm nền mờ
- *  initialView     "dial" | "keyboard"   (mặc định "dial")
- *  closeOnBackdrop boolean   (mặc định true)
- *  labels          ghi đè chữ hiển thị
- *  theme           ghi đè màu sắc
+ *  open, value ("HH:mm" 24h), onConfirm(v), onCancel(),
+ *  initialView ("dial" | "keyboard"), closeOnBackdrop, labels,
+ *  theme (ghi đè màu sắc)
  */
 
-const DEFAULT_THEME = {
-  backdrop: "rgba(0,0,0,0.5)",
-  surface: "#e0e0e0",
-  dial: "#c8c8c8",
-  field: "#c8c8c8",
-  fieldText: "#1c1c1e",
-  fieldActive: "#d5d0d9",
-  accent: "#f28a0f",
-  handle: "#ffbb6e",
-  handleText: "#ffffff",
-  label: "#2b2b2b",
-  action: "#5b4bb5",
-  muted: "#6b6b6b",
-  outline: "#8d8d8d",
-};
+// Màu lấy theo theme đang lưu (cùng key với useTheme), mặc định: cam.
+// Portal nằm ở document.body nên không dùng được biến CSS --accent.
+function pickerColors() {
+  let key = DEFAULT_THEME;
+  try {
+    key = localStorage.getItem("klifeos-theme") || DEFAULT_THEME;
+  } catch {
+    /* localStorage không dùng được */
+  }
+  const th = THEMES[key] || THEMES[DEFAULT_THEME];
+  return {
+    backdrop: th.tint,
+    surface: COLORS.card,
+    dial: "#eee8df",
+    field: "#eee8df",
+    fieldText: COLORS.heading,
+    fieldActive: th.soft,
+    accent: th.accent,
+    handle: th.accent,
+    handleText: "#ffffff",
+    label: COLORS.text,
+    action: th.accent,
+    muted: COLORS.textMuted,
+    outline: "rgba(0,0,0,0.15)",
+  };
+}
 
 const DEFAULT_LABELS = {
   am: "오전",
@@ -125,6 +130,14 @@ function Dial({ mode, hour, minute, onChange, onCommit, colors, ariaLabel }) {
     onCommit?.();
   };
 
+  const noEvents = { pointerEvents: "none" };
+  const textProps = {
+    textAnchor: "middle",
+    dominantBaseline: "central",
+    fontSize: "16",
+    style: noEvents,
+  };
+
   return (
     <svg
       ref={ref}
@@ -153,16 +166,7 @@ function Dial({ mode, hour, minute, onChange, onCommit, colors, ariaLabel }) {
       <circle cx={C} cy={C} r={C} fill={colors.dial} />
 
       {labels.map((l) => (
-        <text
-          key={l.key}
-          x={l.x}
-          y={l.y}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="16"
-          fill={colors.label}
-          style={{ pointerEvents: "none" }}
-        >
+        <text key={l.key} x={l.x} y={l.y} fill={colors.label} {...textProps}>
           {l.text}
         </text>
       ))}
@@ -175,7 +179,7 @@ function Dial({ mode, hour, minute, onChange, onCommit, colors, ariaLabel }) {
         y2={hy}
         stroke={colors.handle}
         strokeWidth="2"
-        style={{ pointerEvents: "none" }}
+        style={noEvents}
       />
       <circle cx={C} cy={C} r="4" fill={colors.handle} />
       <circle
@@ -183,18 +187,10 @@ function Dial({ mode, hour, minute, onChange, onCommit, colors, ariaLabel }) {
         cy={hy}
         r={HANDLE_R}
         fill={colors.handle}
-        style={{ pointerEvents: "none" }}
+        style={noEvents}
       />
       {onLabel ? (
-        <text
-          x={hx}
-          y={hy}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="16"
-          fill={colors.handleText}
-          style={{ pointerEvents: "none" }}
-        >
+        <text x={hx} y={hy} fill={colors.handleText} {...textProps}>
           {handleText}
         </text>
       ) : (
@@ -203,7 +199,7 @@ function Dial({ mode, hour, minute, onChange, onCommit, colors, ariaLabel }) {
           cy={hy}
           r="2.5"
           fill={colors.handleText}
-          style={{ pointerEvents: "none" }}
+          style={noEvents}
         />
       )}
     </svg>
@@ -222,15 +218,14 @@ export default function TimePicker({
   labels,
   theme,
 }) {
-  const t = { ...DEFAULT_THEME, ...theme };
   const l = { ...DEFAULT_LABELS, ...labels };
 
   const [period, setPeriod] = useState("AM");
   const [hour, setHour] = useState(12);
   const [minute, setMinute] = useState(0);
-  const [field, setField] = useState("hour"); // ô đang chọn ở chế độ dial
+  const [field, setField] = useState("hour");
   const [view, setView] = useState(initialView);
-  const [kbFocus, setKbFocus] = useState(null); // ô đang focus ở chế độ bàn phím
+  const [kbFocus, setKbFocus] = useState(null);
   const [texts, setTexts] = useState({ h: "12", m: "00" });
   const minuteInputRef = useRef(null);
 
@@ -259,6 +254,8 @@ export default function TimePicker({
   }, [open, onCancel]);
 
   if (!open || typeof document === "undefined") return null;
+
+  const t = { ...pickerColors(), ...theme };
 
   const toggleView = () => {
     if (view === "dial") {
@@ -294,7 +291,7 @@ export default function TimePicker({
   const boxStyle = (active) => ({
     width: 88,
     height: 72,
-    borderRadius: 8,
+    borderRadius: 12,
     border: 0,
     padding: 0,
     margin: 0,
@@ -327,16 +324,31 @@ export default function TimePicker({
     background: "transparent",
     color: t.action,
     fontSize: 15,
-    fontWeight: 500,
+    fontWeight: 600,
     fontFamily: "inherit",
     padding: "10px 12px",
-    borderRadius: 20,
+    borderRadius: 12,
     cursor: "pointer",
   };
 
   const hourActive = view === "dial" ? field === "hour" : kbFocus === "hour";
   const minuteActive =
     view === "dial" ? field === "minute" : kbFocus === "minute";
+
+  const inputProps = (name) => ({
+    type: "text",
+    inputMode: "numeric",
+    pattern: "[0-9]*",
+    maxLength: 2,
+    onFocus: (e) => {
+      setKbFocus(name);
+      e.target.select();
+    },
+    onBlur: () => {
+      setKbFocus(null);
+      resetTexts();
+    },
+  });
 
   return createPortal(
     <div
@@ -362,10 +374,10 @@ export default function TimePicker({
           width: "min(300px, calc(100vw - 32px))",
           boxSizing: "border-box",
           background: t.surface,
-          borderRadius: 28,
+          borderRadius: 16,
           padding: "32px 0 6px",
           fontFamily: "inherit",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+          boxShadow: "0 16px 40px -20px rgba(0,0,0,0.5)",
         }}
       >
         {/* hàng trên: 오전/오후 + giờ : phút */}
@@ -381,7 +393,7 @@ export default function TimePicker({
               width: 46,
               height: 72,
               boxSizing: "border-box",
-              borderRadius: 10,
+              borderRadius: 12,
               border: `1px solid ${t.outline}`,
               overflow: "hidden",
               display: "flex",
@@ -421,21 +433,10 @@ export default function TimePicker({
             </button>
           ) : (
             <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={2}
+              {...inputProps("hour")}
               aria-label={l.hour}
               value={texts.h}
               onChange={onHourText}
-              onFocus={(e) => {
-                setKbFocus("hour");
-                e.target.select();
-              }}
-              onBlur={() => {
-                setKbFocus(null);
-                resetTexts();
-              }}
               style={boxStyle(hourActive)}
             />
           )}
@@ -464,22 +465,11 @@ export default function TimePicker({
             </button>
           ) : (
             <input
+              {...inputProps("minute")}
               ref={minuteInputRef}
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={2}
               aria-label={l.minute}
               value={texts.m}
               onChange={onMinuteText}
-              onFocus={(e) => {
-                setKbFocus("minute");
-                e.target.select();
-              }}
-              onBlur={() => {
-                setKbFocus(null);
-                resetTexts();
-              }}
               style={boxStyle(minuteActive)}
             />
           )}

@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "./icons";
 import { BrandLogo, BrandWordmark } from "./Brand";
 import StudentCard from "./StudentCard";
+import { ThemeScope, ui } from "./theme";
 import { fetchNavbarProfile, uploadAvatar } from "../api/profileApi";
 import { logout } from "../api/authApi";
 
@@ -28,6 +29,12 @@ export const MENU_ITEMS = [
 
 const LANGUAGE_VISAS = new Set(["D_4_1", "D_4_2"]);
 
+// Nền trang trong app: be ấm đậm hơn card (#faf7f2) một chút để card nổi lên.
+const PAGE_BG = "#f1ebe1";
+
+// Khung menu (nav): giống ui.panel nhưng padding nhỏ hơn
+const navPanelClass = ui.panel.replace("p-5", "p-3");
+
 /**
  * AppShell (LAYOUT ROUTE)
  * -----------------------------------------------------------------------
@@ -40,6 +47,10 @@ const LANGUAGE_VISAS = new Set(["D_4_1", "D_4_2"]);
  * Shell gồm: Navbar (trên) + Sidebar trái (thẻ avatar 학생증 + menu) + <Outlet />.
  * Mỗi page chỉ render phần nội dung của mình (thường là <main className="min-w-0 flex-1">),
  * KHÔNG import / bọc AppShell nữa.
+ *
+ * Theme: toàn bộ shell nằm trong <ThemeScope> (màu nhấn mặc định: cam), nên
+ * mọi page con dùng được var(--accent) và các class `ui.*` mà không cần
+ * tự bọc ThemeScope.
  *
  * - `active` được suy ra tự động từ URL (/jobs/all, /jobs/new... đều sáng "일자리").
  * - Upload avatar: bấm vào ảnh ở thẻ 학생증 (StudentCard) để chọn ảnh -> uploadAvatar().
@@ -170,18 +181,18 @@ export default function AppShell() {
           const content = (
             <>
               <ItemIcon
-                className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-[#EFE8D5]" : "text-[#6E9C8F]"}`}
+                className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-white" : "text-[#7a7168]"}`}
               />
               <span className="flex-1 font-medium">{item.label}</span>
               {item.note && !isActive && (
-                <span className="rounded-full bg-[#EFE8D5] px-2 py-0.5 text-[10px] font-mono text-[#9A927C] group-hover:bg-white">
+                <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-mono text-[#9a9189] group-hover:bg-white">
                   {item.note}
                 </span>
               )}
             </>
           );
           const className = `group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition
-            ${isActive ? "bg-[#1F2A44] text-[#F7F3EA] shadow-sm" : "text-[#3C4557] hover:bg-[#EFE8D5]"}`;
+            ${isActive ? "bg-[var(--accent)] text-white shadow-sm" : "text-[#4a4239] hover:bg-[var(--accent-soft)]"}`;
 
           return (
             <li key={item.key}>
@@ -206,161 +217,173 @@ export default function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F3EA] text-[#212A3B] font-sans">
-      {/* ---------------- NAVBAR ---------------- */}
-      <header className="sticky top-0 z-20 border-b border-[#E3DAC4] bg-[#F7F3EA]/90 backdrop-blur">
-        <div className="flex h-16 items-center gap-4 px-5">
-          {/* Hamburger: chỉ hiện dưới lg */}
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen(true)}
-            aria-label="메뉴 열기"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white lg:hidden"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="h-5 w-5"
-            >
-              <line x1="4" y1="7" x2="20" y2="7" />
-              <line x1="4" y1="12" x2="20" y2="12" />
-              <line x1="4" y1="17" x2="20" y2="17" />
-            </svg>
-          </button>
-
-          <Link to="/home" className="flex items-center gap-2.5">
-            <BrandLogo />
-            <BrandWordmark />
-          </Link>
-
-          <div className="mx-auto hidden max-w-md flex-1 items-center gap-2 rounded-full border border-[#E3DAC4] bg-white/70 px-4 py-2 md:flex">
-            <Icon.search className="h-4 w-4 text-[#9A927C]" />
-            <input
-              placeholder="강좌, 알림, 자료 검색..."
-              className="w-full bg-transparent text-sm outline-none placeholder:text-[#9A927C]"
-            />
-          </div>
-
-          <div className="ml-auto flex items-center gap-3">
+    <ThemeScope>
+      <div
+        className="min-h-screen font-sans text-[#2a2118]"
+        style={{ backgroundColor: PAGE_BG }}
+      >
+        {/* ---------------- NAVBAR ---------------- */}
+        <header
+          className="sticky top-0 z-20 border-b border-black/10 backdrop-blur"
+          style={{ backgroundColor: `${PAGE_BG}e6` }}
+        >
+          <div className="flex h-16 items-center gap-4 px-5">
+            {/* Hamburger: chỉ hiện dưới lg */}
             <button
               type="button"
-              className="relative grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#1F2A44] hover:bg-white"
+              onClick={() => setIsMenuOpen(true)}
+              aria-label="메뉴 열기"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-black/10 bg-white/70 text-[#2a2118] hover:bg-white transition-colors lg:hidden"
             >
-              <Icon.bell className="h-4.5 w-4.5" />
-              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#C1502E] ring-2 ring-[#F7F3EA]" />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                className="h-5 w-5"
+              >
+                <line x1="4" y1="7" x2="20" y2="7" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17" x2="20" y2="17" />
+              </svg>
             </button>
-            <div className="flex items-center gap-2 rounded-full border border-[#E3DAC4] bg-white/70 py-1 pl-1 pr-1.5">
-              {user.avatarUrl && !avatarFailed ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={fullName || "avatar"}
-                  className="h-7 w-7 rounded-full object-cover"
-                  onError={() => setAvatarFailed(true)}
-                />
-              ) : (
-                <div className="grid h-7 w-7 place-items-center rounded-full bg-[#6E9C8F] text-xs font-semibold text-white">
-                  {initials}
-                </div>
-              )}
-              <span className="hidden text-sm font-medium sm:inline">
-                {isLoadingProfile ? "불러오는 중..." : fullName || "—"}
-              </span>
 
-              <span
-                className="mx-0.5 h-5 w-px bg-[#E3DAC4]"
-                aria-hidden="true"
+            <Link to="/home" className="flex items-center gap-2.5">
+              <BrandLogo />
+              <BrandWordmark />
+            </Link>
+
+            <div className="mx-auto hidden max-w-md flex-1 items-center gap-2 rounded-full border border-black/10 bg-white/70 px-4 py-2 transition-colors focus-within:border-[var(--accent)] focus-within:bg-white md:flex">
+              <Icon.search className="h-4 w-4 text-[#9a9189]" />
+              <input
+                placeholder="강좌, 알림, 자료 검색..."
+                className="w-full bg-transparent text-sm outline-none placeholder:text-[#9a9189]"
               />
+            </div>
 
-              {/* Nút đăng xuất */}
+            <div className="ml-auto flex items-center gap-3">
               <button
                 type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                aria-label="로그아웃"
-                title="로그아웃"
-                className="grid h-7 w-7 place-items-center rounded-full text-[#6E9C8F] transition hover:bg-[#EFE8D5] hover:text-[#C1502E] disabled:cursor-not-allowed disabled:opacity-60"
+                className="relative grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white/70 text-[#2a2118] hover:bg-white transition-colors"
               >
-                {isLoggingOut ? (
-                  <Icon.spinner className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Icon.logout className="h-4 w-4" />
-                )}
+                <Icon.bell className="h-4.5 w-4.5" />
+                <span
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2"
+                  style={{ "--tw-ring-color": PAGE_BG }}
+                />
               </button>
+              <div className="flex items-center gap-2 rounded-full border border-black/10 bg-white/70 py-1 pl-1 pr-1.5">
+                {user.avatarUrl && !avatarFailed ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={fullName || "avatar"}
+                    className="h-7 w-7 rounded-full object-cover"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                ) : (
+                  <div className="grid h-7 w-7 place-items-center rounded-full bg-[var(--accent)] text-xs font-semibold text-white">
+                    {initials}
+                  </div>
+                )}
+                <span className="hidden text-sm font-medium sm:inline">
+                  {isLoadingProfile ? "불러오는 중..." : fullName || "—"}
+                </span>
+
+                <span
+                  className="mx-0.5 h-5 w-px bg-black/10"
+                  aria-hidden="true"
+                />
+
+                {/* Nút đăng xuất */}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  aria-label="로그아웃"
+                  title="로그아웃"
+                  className="grid h-7 w-7 place-items-center rounded-full text-[#7a7168] transition hover:bg-[var(--accent-soft)] hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isLoggingOut ? (
+                    <Icon.spinner className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Icon.logout className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* ---------------- MOBILE DRAWER (< lg) ---------------- */}
-      <div
-        onClick={() => setIsMenuOpen(false)}
-        aria-hidden="true"
-        className={`fixed inset-0 z-30 bg-[#1F2A44]/40 backdrop-blur-sm transition-opacity lg:hidden
+        {/* ---------------- MOBILE DRAWER (< lg) ---------------- */}
+        <div
+          onClick={() => setIsMenuOpen(false)}
+          aria-hidden="true"
+          className={`fixed inset-0 z-30 bg-[#17110b]/40 backdrop-blur-sm transition-opacity lg:hidden
           ${isMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="메뉴"
-        className={`fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] transform bg-[#F7F3EA] shadow-xl transition-transform duration-300 ease-out lg:hidden
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="메뉴"
+          className={`fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] transform shadow-xl transition-transform duration-300 ease-out lg:hidden
           ${isMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
-      >
-        <div className="flex h-16 items-center justify-between border-b border-[#E3DAC4] px-4">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo size="h-8 w-8" />
-            <BrandWordmark />
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen(false)}
-            aria-label="메뉴 닫기"
-            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] text-[#1F2A44] hover:bg-[#EFE8D5]"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              className="h-4.5 w-4.5"
+          style={{ backgroundColor: PAGE_BG }}
+        >
+          <div className="flex h-16 items-center justify-between border-b border-black/10 px-4">
+            <div className="flex items-center gap-2.5">
+              <BrandLogo size="h-8 w-8" />
+              <BrandWordmark />
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen(false)}
+              aria-label="메뉴 닫기"
+              className="grid h-9 w-9 place-items-center rounded-full border border-black/10 text-[#2a2118] hover:bg-[var(--accent-soft)] transition-colors"
             >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
-        <div className="h-[calc(100%-4rem)] space-y-4 overflow-y-auto p-4">
-          {sidebarTop}
-          <nav className="rounded-2xl border border-[#E3DAC4] bg-white/70 p-3">
-            <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
-              메뉴
-            </p>
-            {renderMenu()}
-          </nav>
-        </div>
-      </div>
-
-      {/* ---------------- BODY ---------------- */}
-      <div className="mx-auto flex max-w-[1400px] gap-5 px-5 py-6">
-        {/* ============ LEFT: SIDEBAR TĨNH (chỉ >= lg) ============ */}
-        <aside className="hidden w-60 shrink-0 lg:block">
-          <div className="sticky top-24 space-y-4">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                className="h-4.5 w-4.5"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <div className="h-[calc(100%-4rem)] space-y-4 overflow-y-auto p-4">
             {sidebarTop}
-
-            <nav className="rounded-2xl border border-[#E3DAC4] bg-white/70 p-3">
-              <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9A927C]">
+            <nav className={navPanelClass}>
+              <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9a9189]">
                 메뉴
               </p>
               {renderMenu()}
             </nav>
           </div>
-        </aside>
+        </div>
 
-        {/* ============ NỘI DUNG CỦA TỪNG PAGE ============ */}
-        <Outlet context={{ refreshProfile: loadProfile }} />
+        {/* ---------------- BODY ---------------- */}
+        <div className="mx-auto flex max-w-[1400px] gap-5 px-5 py-6">
+          {/* ============ LEFT: SIDEBAR TĨNH (chỉ >= lg) ============ */}
+          <aside className="hidden w-60 shrink-0 lg:block">
+            <div className="sticky top-24 space-y-4">
+              {sidebarTop}
+
+              <nav className={navPanelClass}>
+                <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9a9189]">
+                  메뉴
+                </p>
+                {renderMenu()}
+              </nav>
+            </div>
+          </aside>
+
+          {/* ============ NỘI DUNG CỦA TỪNG PAGE ============ */}
+          <Outlet context={{ refreshProfile: loadProfile }} />
+        </div>
       </div>
-    </div>
+    </ThemeScope>
   );
 }

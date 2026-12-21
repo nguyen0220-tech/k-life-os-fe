@@ -1,5 +1,5 @@
 // components/jwt.js
-// Giải mã phần payload của JWT (base64url) để đọc các claim như role, userId, username...
+// Giải mã phần payload của JWT (base64url) để đọc các claim như role, userId,...
 
 export function decodeJwtPayload(token) {
   if (!token || typeof token !== "string") return null;

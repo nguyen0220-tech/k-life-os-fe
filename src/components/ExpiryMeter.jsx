@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { headingFontStyle } from "./theme";
 
 /**
  * ExpiryMeter.jsx
@@ -12,15 +13,17 @@ import React, { useEffect, useState } from "react";
  *   remainingDays : số ngày còn lại từ server (âm = đã hết hạn) | null
  *   windowDays    : thang đo của thanh (mặc định 365). Thanh đầy 100% khi
  *                   còn >= windowDays ngày.
- *   warnDays      : dưới mức này -> cam (mặc định 90)
- *   dangerDays    : dưới mức này -> đỏ  (mặc định 30)
+ *   warnDays      : dưới mức này -> vàng (mặc định 90)
+ *   dangerDays    : dưới mức này -> đỏ   (mặc định 30)
+ *
+ * Màu: dùng màu ngữ nghĩa của theme (xanh lá / vàng / đỏ).
  * -----------------------------------------------------------------------
  */
 
-const COLOR_OK = "#6E9C8F";
-const COLOR_WARN = "#D89B4A";
-const COLOR_DANGER = "#C1502E";
-const COLOR_TRACK = "#E5DEC8";
+const COLOR_OK = "#16a34a";
+const COLOR_WARN = "#d97706";
+const COLOR_DANGER = "#dc2626";
+const COLOR_TRACK = "rgba(0, 0, 0, 0.08)";
 
 /** "2027-03-31" -> "2027.03.31" */
 function formatDate(dateStr) {
@@ -47,9 +50,9 @@ export default function ExpiryMeter({
   // Chưa có ngày hết hạn
   if (!expireDate && !hasDays) {
     return (
-      <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F3EA] px-3.5 py-3">
-        <span className="text-xs text-[#8B8471]">{label}</span>
-        <span className="text-sm text-[#212A3B]">—</span>
+      <div className="mt-3 flex items-center justify-between rounded-xl bg-black/[0.03] px-3.5 py-3">
+        <span className="text-xs text-[#7a7168]">{label}</span>
+        <span className="text-sm text-[#2a2118]">—</span>
       </div>
     );
   }
@@ -66,11 +69,11 @@ export default function ExpiryMeter({
     !hasDays || expired ? 0 : Math.min(remainingDays / windowDays, 1) * 100;
 
   return (
-    <div className="mt-3 rounded-xl bg-[#F7F3EA] px-3.5 py-3">
+    <div className="mt-3 rounded-xl bg-black/[0.03] px-3.5 py-3">
       {/* Nhãn + ngày hết hạn */}
       <div className="flex items-center justify-between text-xs">
-        <span className="text-[#8B8471]">{label}</span>
-        <span className="text-[#212A3B]">{formatDate(expireDate)}</span>
+        <span className="text-[#7a7168]">{label}</span>
+        <span className="text-[#2a2118]">{formatDate(expireDate)}</span>
       </div>
 
       {hasDays && (
@@ -80,8 +83,8 @@ export default function ExpiryMeter({
             {expired ? (
               <>
                 <span
-                  className="font-serif text-3xl font-semibold leading-none"
-                  style={{ color }}
+                  className="text-3xl leading-none"
+                  style={{ ...headingFontStyle, color }}
                 >
                   만료
                 </span>
@@ -92,12 +95,15 @@ export default function ExpiryMeter({
             ) : (
               <>
                 <span
-                  className="font-serif text-3xl font-semibold leading-none"
-                  style={{ color: color === COLOR_OK ? "#1F2A44" : color }}
+                  className="text-3xl leading-none"
+                  style={{
+                    ...headingFontStyle,
+                    color: color === COLOR_OK ? "#17110b" : color,
+                  }}
                 >
                   {remainingDays}
                 </span>
-                <span className="text-xs text-[#3C4557]">일 남음</span>
+                <span className="text-xs text-[#4a4239]">일 남음</span>
               </>
             )}
           </div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { ui, headingFontStyle } from "./theme";
 
 // Trang để người dùng bổ sung visa / TOPIK / GPA
 const PROFILE_SETTING_PATH = "/profile-setting";
@@ -15,35 +16,38 @@ const PROFILE_SETTING_PATH = "/profile-setting";
  *   isLoading : boolean
  *
  * Mức sử dụng = (completed + planned) / allowed
- *   < 80%        : 여유 (xanh)
- *   80% – 100%   : 주의 (cam)
+ *   < 80%        : 여유 (xanh lá)
+ *   80% – 100%   : 주의 (vàng)
  *   > 100%       : 초과 (đỏ)
+ *
+ * Màu: dùng màu ngữ nghĩa của theme (xanh lá / vàng / đỏ) để khớp với
+ * lịch tuần ở HomePage (ca làm đã hoàn thành = xanh lá).
  * -----------------------------------------------------------------------
  */
 
-const COLOR_TRACK = "#EFE8D5";
+const COLOR_TRACK = "rgba(0, 0, 0, 0.08)";
 
 const TONES = {
   ok: {
     label: "여유",
-    badgeBg: "#DDEBE5",
-    badgeText: "#4E7C6E",
-    done: "#1F2A44",
-    planned: "#AAC7BE",
+    badgeBg: "rgba(34, 197, 94, 0.12)",
+    badgeText: "#15803d",
+    done: "#16a34a",
+    planned: "#86d9a5",
   },
   warn: {
     label: "주의",
-    badgeBg: "#F8EBD3",
-    badgeText: "#9A6A1E",
-    done: "#1F2A44",
-    planned: "#E8C38A",
+    badgeBg: "rgba(245, 158, 11, 0.15)",
+    badgeText: "#b45309",
+    done: "#d97706",
+    planned: "#f5c27a",
   },
   over: {
     label: "초과",
-    badgeBg: "#FBEAE3",
-    badgeText: "#A24A2C",
-    done: "#A24A2C",
-    planned: "#E3A793",
+    badgeBg: "rgba(239, 68, 68, 0.1)",
+    badgeText: "#dc2626",
+    done: "#dc2626",
+    planned: "#f1a3a3",
   },
 };
 
@@ -127,10 +131,13 @@ function Donut({ completed, planned, base, tone, centerTop, centerBottom }) {
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-serif text-3xl font-semibold leading-none text-[#1F2A44]">
+        <span
+          className="text-3xl leading-none text-[#17110b]"
+          style={headingFontStyle}
+        >
           {centerTop}
         </span>
-        <span className="mt-1.5 text-[11px] text-[#6B6450]">
+        <span className="mt-1.5 text-[11px] text-[#6b625a]">
           {centerBottom}
         </span>
       </div>
@@ -141,7 +148,7 @@ function Donut({ completed, planned, base, tone, centerTop, centerBottom }) {
 function LegendRow({ color, label, value, valueColor }) {
   return (
     <div className="flex items-center justify-between">
-      <dt className="flex items-center gap-2 text-[#3C4557]">
+      <dt className="flex items-center gap-2 text-[#4a4239]">
         <span
           className="h-2.5 w-2.5 rounded-full"
           style={{ backgroundColor: color }}
@@ -149,7 +156,7 @@ function LegendRow({ color, label, value, valueColor }) {
         {label}
       </dt>
       <dd
-        className="font-semibold text-[#1F2A44]"
+        className="font-semibold text-[#17110b]"
         style={valueColor ? { color: valueColor } : undefined}
       >
         {value}
@@ -182,18 +189,18 @@ function MissingInfoBody({ worked }) {
           color={COLOR_TRACK}
           label="주간 허용 시간"
           value="—"
-          valueColor="#9A927C"
+          valueColor="#9a9189"
         />
       </dl>
 
-      <div className="mt-4 rounded-xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3">
-        <p className="text-xs leading-relaxed text-[#A24A2C]">
+      <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3">
+        <p className="text-xs leading-relaxed text-red-600">
           허용 근무시간을 확인할 수 없습니다. 비자, TOPIK 등급, 평점(GPA) 등
           정보를 모두 입력해 주세요.
         </p>
         <Link
           to={PROFILE_SETTING_PATH}
-          className="mt-2 inline-block rounded-full bg-[#1F2A44] px-3 py-1.5 text-xs font-medium text-[#F7F3EA] hover:bg-[#2C3A5C]"
+          className={`mt-2 inline-block ${ui.smallPrimaryBtn}`}
         >
           정보 입력하러 가기
         </Link>
@@ -224,11 +231,9 @@ export default function WeeklyWorkHoursCard({ summary, isLoading }) {
   const base = Math.max(allowed, used);
 
   return (
-    <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+    <div className={ui.panel}>
       <div className="mb-4 flex items-center justify-between">
-        <h4 className="text-xs font-semibold text-[#6B6450]">
-          이번 주 근무 시간
-        </h4>
+        <h4 className={ui.panelSubTitle}>이번 주 근무 시간</h4>
         {!isLoading && !isMissingInfo && (
           <span
             className="rounded-full px-2.5 py-0.5 text-[10px] font-medium"
@@ -238,14 +243,14 @@ export default function WeeklyWorkHoursCard({ summary, isLoading }) {
           </span>
         )}
         {!isLoading && isMissingInfo && (
-          <span className="rounded-full bg-[#FBEAE3] px-2.5 py-0.5 text-[10px] font-medium text-[#A24A2C]">
+          <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 text-[10px] font-medium text-red-600">
             정보 필요
           </span>
         )}
       </div>
 
       {isLoading ? (
-        <div className="grid h-[190px] place-items-center text-sm text-[#9A927C]">
+        <div className="grid h-[190px] place-items-center text-sm text-[#9a9189]">
           불러오는 중...
         </div>
       ) : isMissingInfo ? (
@@ -272,17 +277,17 @@ export default function WeeklyWorkHoursCard({ summary, isLoading }) {
               label="예정"
               value={formatDuration(planned)}
             />
-            <div className="border-t border-[#E3DAC4] pt-2.5">
+            <div className="border-t border-black/10 pt-2.5">
               <LegendRow
                 color="transparent"
                 label={isOver ? "초과 시간" : "남은 시간"}
                 value={formatDuration(Math.abs(remaining))}
-                valueColor={isOver ? "#A24A2C" : undefined}
+                valueColor={isOver ? "#dc2626" : undefined}
               />
             </div>
           </dl>
 
-          <p className="mt-3 text-[11px] leading-relaxed text-[#9A927C]">
+          <p className="mt-3 text-[11px] leading-relaxed text-[#9a9189]">
             허용 시간은 프로필(비자·TOPIK·학년)로 자동 계산됩니다.
           </p>
         </>

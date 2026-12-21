@@ -1,4 +1,5 @@
-// pages/AnalyticsPage.jsx
+// pages/AnalyticsPage.jsx — phân tích thu nhập theo tháng (bên trong AppShell).
+// Đổi kỳ hạn thì gọi lại API, lọc nơi làm ở client. changeRate là tỉ lệ (0.12 = +12%).
 import React, {
   useCallback,
   useEffect,
@@ -9,47 +10,33 @@ import React, {
 import { Icon } from "../components/icons";
 import AnimatedNumber from "../components/AnimatedNumber";
 import { fetchIncomeAnalytics, getMonthRange } from "../api/analyticsApi";
-
-/**
- * AnalyticsPage — phân tích thu nhập theo tháng.
- * Route: <Route path="/analytics" element={<AnalyticsPage />} /> (bên trong AppShell).
- * Chỉ render phần nội dung (<main>), AppShell lo navbar + sidebar.
- *
- * Dữ liệu: fetchIncomeAnalytics({ from, to }) -> query GraphQL `incomeAnalytics`.
- * - Đổi khoảng thời gian (3/6/12 tháng) -> gọi lại API.
- * - Lọc theo nơi làm việc -> xử lý ở client trên dữ liệu đã tải (API không có tham số này).
- * - changeRate (sau normalize ở analyticsApi) là TỈ LỆ: 0.12 = +12%.
- * Biểu đồ vẽ bằng SVG thuần, không cần thư viện.
- * Các con số KPI / tổng tháng / tỉ lệ thay đổi dùng <AnimatedNumber> (số chạy từ 0 lên).
- */
+import {
+  ThemeScope,
+  useTheme,
+  ui,
+  headingFontStyle,
+} from "../components/theme";
 
 const RANGES = [3, 6, 9, 12];
-// Màu gắn theo workplaceId (vị trí trong danh sách nơi làm), không đổi khi lọc.
-const COLORS = ["#1F2A44", "#6E9C8F", "#C1502E", "#C9A24B", "#7A6FB0"];
+// Màu gắn theo workplaceId; màu đầu tiên đi theo theme.
+const COLORS = ["var(--accent)", "#2a2118", "#c9a24b", "#6e9c8f", "#7a6fb0"];
 const UP_COLOR = "#2F7D6B";
-const DOWN_COLOR = "#C1502E";
-const MAX_RATE_PERCENT = 999; // trên mức này hiển thị ">+999%"
+const DOWN_COLOR = "#dc2626";
+const MAX_RATE_PERCENT = 999;
+const GRID = "rgba(0,0,0,0.1)";
+const MUTED = "#7a7168";
+const TEXT = "#4a4239";
 
-// ---------------------------------------------------------------------------
-// Helpers định dạng
-// ---------------------------------------------------------------------------
 const hoursOf = (minutes) => minutes / 60;
 const monthShort = (ym) => `${ym.slice(2, 4)}.${ym.slice(5, 7)}`;
 const monthLong = (ym) => `${ym.slice(0, 4)}년 ${Number(ym.slice(5, 7))}월`;
 
-/** rate là tỉ lệ (0.12 = +12%). Giới hạn hiển thị để số quá lớn không làm vỡ giao diện. */
 function formatRate(rate) {
   const pct = rate * 100;
   if (pct > MAX_RATE_PERCENT) return `>+${MAX_RATE_PERCENT}%`;
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
-/**
- * Định dạng tiền theo `currency` của API.
- * - KRW (hoặc "₩"/"won"): ₩1,234,000 ; nhãn ngắn dùng đơn vị 만 (10.000 won)
- * - USD (hoặc "$"): $1,234 ; nhãn ngắn kiểu $1.2k
- * - Mã khác: dùng chính chuỗi đó làm tiền tố
- */
 function makeMoney(currency) {
   const c = String(currency ?? "").trim();
   if (!c || /^(krw|₩|won)$/i.test(c)) {
@@ -84,13 +71,8 @@ function incomeOf(month, workplaceId) {
   );
 }
 
-/**
- * Lọc dữ liệu theo một nơi làm việc và tính lại tổng, changeRate, summary.
- * Tháng đầu tiên của khoảng có changeRate = null vì không có tháng trước để so.
- */
 function applyWorkplaceFilter(raw, workplaceId) {
   if (!raw || !workplaceId) return raw;
-
   const months = [];
   raw.months.forEach((m, i) => {
     const workplaces = m.workplaces.filter(
@@ -113,13 +95,11 @@ function applyWorkplaceFilter(raw, workplaceId) {
           : null,
     });
   });
-
   const totalIncome = months.reduce((s, m) => s + m.totalIncome, 0);
   const best = months.reduce(
     (b, m) => (m.totalIncome > (b?.totalIncome ?? 0) ? m : b),
     null,
   );
-
   return {
     ...raw,
     months,
@@ -131,26 +111,20 @@ function applyWorkplaceFilter(raw, workplaceId) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Biểu đồ cột chồng: thu nhập mỗi tháng, chia theo nơi làm
-// ---------------------------------------------------------------------------
 function IncomeStackedChart({ months, series, colorOf, money }) {
-  const W = 640;
-  const H = 260;
-  const L = 48;
-  const R = 8;
-  const T = 22;
-  const B = 28;
+  const W = 640,
+    H = 260,
+    L = 48,
+    R = 8,
+    T = 22,
+    B = 28;
   const plotW = W - L - R;
   const plotH = H - T - B;
-
-  const maxTotal = Math.max(...months.map((m) => m.totalIncome ?? 0), 0);
-  const yMax = niceMax(maxTotal);
+  const yMax = niceMax(Math.max(...months.map((m) => m.totalIncome ?? 0), 0));
   const ticks = [0, 1, 2, 3, 4].map((i) => (yMax / 4) * i);
   const y = (v) => T + plotH - (v / yMax) * plotH;
   const slot = plotW / months.length;
   const barW = Math.min(slot * 0.6, 44);
-
   const summary = months
     .map((m) => `${monthShort(m.yearMonth)} ${money.short(m.totalIncome)}`)
     .join(", ");
@@ -169,7 +143,7 @@ function IncomeStackedChart({ months, series, colorOf, money }) {
             x2={W - R}
             y1={y(t)}
             y2={y(t)}
-            stroke="#E3DAC4"
+            stroke={GRID}
             strokeWidth="1"
           />
           <text
@@ -177,13 +151,12 @@ function IncomeStackedChart({ months, series, colorOf, money }) {
             y={y(t) + 4}
             textAnchor="end"
             fontSize="11"
-            fill="#9A927C"
+            fill={MUTED}
           >
             {money.short(t)}
           </text>
         </g>
       ))}
-
       {months.map((m, i) => {
         const x = L + slot * i + (slot - barW) / 2;
         let acc = 0;
@@ -203,8 +176,10 @@ function IncomeStackedChart({ months, series, colorOf, money }) {
                   width={barW}
                   height={h}
                   rx="2"
-                  fill={colorOf(s.id)}
-                  stroke={m.isEstimated ? colorOf(s.id) : "#FDFBF6"}
+                  style={{
+                    fill: colorOf(s.id),
+                    stroke: m.isEstimated ? colorOf(s.id) : "#faf7f2",
+                  }}
                   strokeWidth={m.isEstimated ? 1.5 : 1}
                   strokeDasharray={m.isEstimated ? "4 3" : undefined}
                 >
@@ -219,7 +194,7 @@ function IncomeStackedChart({ months, series, colorOf, money }) {
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight="600"
-                fill="#3C4557"
+                fill={TEXT}
               >
                 {money.short(m.totalIncome)}
               </text>
@@ -229,7 +204,7 @@ function IncomeStackedChart({ months, series, colorOf, money }) {
               y={H - 8}
               textAnchor="middle"
               fontSize="11"
-              fill="#9A927C"
+              fill={MUTED}
             >
               {monthShort(m.yearMonth)}
               {m.isEstimated ? "*" : ""}
@@ -241,19 +216,15 @@ function IncomeStackedChart({ months, series, colorOf, money }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Biểu đồ đường: giờ làm mỗi tháng
-// ---------------------------------------------------------------------------
 function HoursChart({ months }) {
-  const W = 640;
-  const H = 150;
-  const L = 48;
-  const R = 14;
-  const T = 20;
-  const B = 26;
+  const W = 640,
+    H = 150,
+    L = 48,
+    R = 14,
+    T = 20,
+    B = 26;
   const plotW = W - L - R;
   const plotH = H - T - B;
-
   const hours = months.map((m) => hoursOf(m.totalWorkMinutes ?? 0));
   const yMax = niceMax(Math.max(...hours, 0));
   const y = (v) => T + plotH - (v / yMax) * plotH;
@@ -278,7 +249,7 @@ function HoursChart({ months }) {
             x2={W - R}
             y1={y(t)}
             y2={y(t)}
-            stroke="#E3DAC4"
+            stroke={GRID}
             strokeWidth="1"
           />
           <text
@@ -286,17 +257,16 @@ function HoursChart({ months }) {
             y={y(t) + 4}
             textAnchor="end"
             fontSize="11"
-            fill="#9A927C"
+            fill={MUTED}
           >
             {Math.round(t)}h
           </text>
         </g>
       ))}
-
       <polyline
         points={points}
         fill="none"
-        stroke="#6E9C8F"
+        style={{ stroke: "var(--accent)" }}
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -307,8 +277,8 @@ function HoursChart({ months }) {
             cx={x(i)}
             cy={y(hours[i])}
             r="3.5"
-            fill="#6E9C8F"
-            stroke="#FDFBF6"
+            style={{ fill: "var(--accent)" }}
+            stroke="#faf7f2"
             strokeWidth="1.5"
           >
             <title>{`${monthLong(m.yearMonth)}${m.isEstimated ? " (예상)" : ""}: ${Math.round(hours[i])}시간`}</title>
@@ -320,7 +290,7 @@ function HoursChart({ months }) {
               textAnchor="middle"
               fontSize="11"
               fontWeight="600"
-              fill="#3C4557"
+              fill={TEXT}
             >
               {Math.round(hours[i])}h
             </text>
@@ -330,7 +300,7 @@ function HoursChart({ months }) {
             y={H - 7}
             textAnchor="middle"
             fontSize="11"
-            fill="#9A927C"
+            fill={MUTED}
           >
             {monthShort(m.yearMonth)}
             {m.isEstimated ? "*" : ""}
@@ -341,13 +311,8 @@ function HoursChart({ months }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Mức thay đổi so với tháng trước
-// ---------------------------------------------------------------------------
 function ChangeBadge({ rate, estimated }) {
-  if (rate == null) {
-    return <span className="text-xs text-[#9A927C]">—</span>;
-  }
+  if (rate == null) return <span className="text-xs text-[#7a7168]">—</span>;
   const up = rate >= 0;
   const Trend = up ? Icon.trendUp : Icon.trendDown;
   return (
@@ -358,17 +323,15 @@ function ChangeBadge({ rate, estimated }) {
       <Trend className="h-3.5 w-3.5" aria-hidden="true" />
       <AnimatedNumber value={rate} format={formatRate} />
       {estimated && (
-        <span className="ml-1 font-normal text-[#9A927C]">예상</span>
+        <span className="ml-1 font-normal text-[#7a7168]">예상</span>
       )}
     </span>
   );
 }
 
-const cardClass = "rounded-2xl border border-[#E3DAC4] bg-white/70 p-5";
-
 function CardLabel({ icon: IconCmp, children }) {
   return (
-    <p className="flex items-center gap-1.5 text-xs text-[#9A927C]">
+    <p className="flex items-center gap-1.5 text-xs text-[#7a7168]">
       <IconCmp className="h-4 w-4 shrink-0" aria-hidden="true" />
       {children}
     </p>
@@ -378,24 +341,25 @@ function CardLabel({ icon: IconCmp, children }) {
 function SectionTitle({ icon: IconCmp, children, className = "" }) {
   return (
     <h2
-      className={`flex items-center gap-2 text-sm font-semibold text-[#1F2A44] ${className}`}
+      className={`flex items-center gap-2 text-sm font-semibold text-[#17110b] ${className}`}
     >
-      <IconCmp className="h-4 w-4 shrink-0 text-[#6E9C8F]" aria-hidden="true" />
+      <IconCmp
+        className="h-4 w-4 shrink-0 text-[var(--accent)]"
+        aria-hidden="true"
+      />
       {children}
     </h2>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
 export default function AnalyticsPage() {
+  const { themeKey } = useTheme(); // mặc định: cam
   const [monthsCount, setMonthsCount] = useState(6);
-  const [selectedWorkplaceId, setSelectedWorkplaceId] = useState(""); // "" = tất cả
-  const [rawData, setRawData] = useState(null); // dữ liệu nguyên bản từ API
+  const [selectedWorkplaceId, setSelectedWorkplaceId] = useState("");
+  const [rawData, setRawData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const requestId = useRef(0); // bỏ qua kết quả của request cũ khi đổi kỳ hạn nhanh
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
@@ -406,9 +370,8 @@ export default function AnalyticsPage() {
       const result = await fetchIncomeAnalytics({ from, to });
       if (id === requestId.current) setRawData(result);
     } catch (err) {
-      if (id === requestId.current) {
+      if (id === requestId.current)
         setError(err.message ?? "분석 데이터를 불러오지 못했습니다");
-      }
     } finally {
       if (id === requestId.current) setIsLoading(false);
     }
@@ -416,13 +379,11 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     load();
-    // Rời trang / đổi kỳ hạn: vô hiệu hóa request đang chạy
     return () => {
       requestId.current += 1;
     };
   }, [load]);
 
-  // Danh sách nơi làm việc xuất hiện trong khoảng thời gian đang xem
   const options = useMemo(() => {
     const seen = new Map();
     rawData?.months.forEach((m) =>
@@ -433,11 +394,9 @@ export default function AnalyticsPage() {
     );
   }, [rawData]);
 
-  // Nếu nơi làm đang chọn không còn trong khoảng mới -> quay về "tất cả"
   const workplaceId = options.some((o) => o.id === selectedWorkplaceId)
     ? selectedWorkplaceId
     : "";
-
   const data = useMemo(
     () => applyWorkplaceFilter(rawData, workplaceId),
     [rawData, workplaceId],
@@ -452,7 +411,6 @@ export default function AnalyticsPage() {
     [options],
   );
 
-  // Chỉ giữ các nơi làm thực sự có thu nhập trong khoảng đang xem (cho cột + chú giải)
   const series = useMemo(() => {
     const base = workplaceId
       ? options.filter((o) => o.id === workplaceId)
@@ -464,212 +422,205 @@ export default function AnalyticsPage() {
   const bestMonthIsEstimated = data?.months.some(
     (m) => m.yearMonth === data.summary.bestMonth && m.isEstimated,
   );
+  const emptyClass = `${ui.panel} flex items-center justify-center gap-2 py-16 text-sm text-[#7a7168]`;
 
   return (
-    <main className="min-w-0 flex-1 space-y-5">
-      {/* ---------- Tiêu đề + bộ lọc ---------- */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1F2A44] text-[#F7F3EA]"
-            aria-hidden="true"
-          >
-            <Icon.analytics className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-xl font-semibold text-[#1F2A44]">수입 분석</h1>
-            <p className="mt-0.5 text-sm text-[#9A927C]">
-              월별 수입과 근무 시간을 근무지별로 확인하세요.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="flex rounded-full border border-[#E3DAC4] bg-white/70 p-0.5"
-            role="group"
-            aria-label="기간"
-          >
-            {RANGES.map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setMonthsCount(n)}
-                aria-pressed={monthsCount === n}
-                className={`rounded-full px-3 py-1.5 text-sm transition ${
-                  monthsCount === n
-                    ? "bg-[#1F2A44] text-[#F7F3EA]"
-                    : "text-[#3C4557] hover:bg-[#EFE8D5]"
-                }`}
-              >
-                {n}개월
-              </button>
-            ))}
-          </div>
-
-          <div className="relative">
-            <Icon.briefcase
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A927C]"
+    <ThemeScope themeKey={themeKey}>
+      <main className="min-w-0 flex-1 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white"
               aria-hidden="true"
-            />
-            <select
-              value={workplaceId}
-              onChange={(e) => setSelectedWorkplaceId(e.target.value)}
-              aria-label="근무지"
-              className="rounded-full border border-[#E3DAC4] bg-white/70 py-2 pl-9 pr-3 text-sm text-[#3C4557] outline-none hover:bg-white"
             >
-              <option value="">전체 근무지</option>
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
+              <Icon.analytics className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 style={headingFontStyle} className="text-xl text-[#17110b]">
+                수입 분석
+              </h1>
+              <p className="mt-0.5 text-sm text-[#7a7168]">
+                월별 수입과 근무 시간을 근무지별로 확인하세요.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="flex rounded-full border border-black/10 bg-[#faf7f2]/95 p-0.5"
+              role="group"
+              aria-label="기간"
+            >
+              {RANGES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setMonthsCount(n)}
+                  aria-pressed={monthsCount === n}
+                  className={`rounded-full px-3 py-1.5 text-sm transition ${
+                    monthsCount === n
+                      ? "bg-[var(--accent)] text-white"
+                      : "text-[#4a4239] hover:bg-[var(--accent-soft)]"
+                  }`}
+                >
+                  {n}개월
+                </button>
               ))}
-            </select>
+            </div>
+            <div className="relative">
+              <Icon.briefcase
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7a7168]"
+                aria-hidden="true"
+              />
+              <select
+                value={workplaceId}
+                onChange={(e) => setSelectedWorkplaceId(e.target.value)}
+                aria-label="근무지"
+                className="rounded-full border border-black/10 bg-[#faf7f2]/95 py-2 pl-9 pr-3 text-sm text-[#4a4239] outline-none focus:border-[var(--accent)]"
+              >
+                <option value="">전체 근무지</option>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* ---------- Trạng thái: lỗi / đang tải lần đầu ---------- */}
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-3 rounded-2xl border border-[#E3DAC4] bg-white/70 p-4 text-sm text-[#C1502E]"
-        >
-          <Icon.alert className="h-5 w-5 shrink-0" />
-          <span className="flex-1">{error}</span>
-          <button
-            type="button"
-            onClick={load}
-            className="rounded-full border border-[#E3DAC4] px-3 py-1 text-[#1F2A44] hover:bg-[#EFE8D5]"
+        {error && (
+          <div role="alert" className={ui.error}>
+            <Icon.alert className="h-5 w-5 shrink-0" />
+            <span className="flex-1">{error}</span>
+            <button type="button" onClick={load} className={ui.smallOutlineBtn}>
+              다시 시도
+            </button>
+          </div>
+        )}
+
+        {!data && isLoading && (
+          <div className={emptyClass}>
+            <Icon.spinner className="h-5 w-5 animate-spin" />
+            불러오는 중...
+          </div>
+        )}
+
+        {data && !hasData && (
+          <div className={`${emptyClass} flex-col`}>
+            <Icon.inbox className="h-8 w-8" />
+            표시할 수입 데이터가 없습니다
+          </div>
+        )}
+
+        {data && hasData && (
+          <div
+            className={`space-y-5 transition-opacity ${isLoading ? "opacity-60" : "opacity-100"}`}
+            aria-busy={isLoading}
           >
-            다시 시도
-          </button>
-        </div>
-      )}
-
-      {!data && isLoading && (
-        <div
-          className={`${cardClass} flex items-center justify-center gap-2 py-16 text-sm text-[#9A927C]`}
-        >
-          <Icon.spinner className="h-5 w-5 animate-spin" />
-          불러오는 중...
-        </div>
-      )}
-
-      {data && !hasData && (
-        <div
-          className={`${cardClass} flex flex-col items-center gap-2 py-16 text-sm text-[#9A927C]`}
-        >
-          <Icon.inbox className="h-8 w-8" />
-          표시할 수입 데이터가 없습니다
-        </div>
-      )}
-
-      {data && hasData && (
-        <div
-          className={`space-y-5 transition-opacity ${isLoading ? "opacity-60" : "opacity-100"}`}
-          aria-busy={isLoading}
-        >
-          {/* ---------- KPI ---------- */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className={cardClass}>
-              <CardLabel icon={Icon.won}>
-                총 수입 ({data.months.length}개월)
-              </CardLabel>
-              <p className="mt-1 text-2xl font-semibold text-[#1F2A44]">
-                <AnimatedNumber
-                  value={data.summary.totalIncome}
-                  format={money.full}
-                />
-              </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className={ui.panel}>
+                <CardLabel icon={Icon.won}>
+                  총 수입 ({data.months.length}개월)
+                </CardLabel>
+                <p className="mt-1 text-2xl font-semibold text-[#17110b]">
+                  <AnimatedNumber
+                    value={data.summary.totalIncome}
+                    format={money.full}
+                  />
+                </p>
+              </div>
+              <div className={ui.panel}>
+                <CardLabel icon={Icon.chart}>월 평균 수입</CardLabel>
+                <p className="mt-1 text-2xl font-semibold text-[#17110b]">
+                  <AnimatedNumber
+                    value={data.summary.averageMonthlyIncome}
+                    format={money.full}
+                  />
+                </p>
+              </div>
+              <div className={ui.panel}>
+                <CardLabel icon={Icon.trophy}>수입이 가장 높은 달</CardLabel>
+                <p className="mt-1 text-2xl font-semibold text-[#17110b]">
+                  {data.summary.bestMonth
+                    ? monthLong(data.summary.bestMonth)
+                    : "—"}
+                  {bestMonthIsEstimated && (
+                    <span className="ml-1 text-sm font-normal text-[#7a7168]">
+                      (예상)
+                    </span>
+                  )}
+                </p>
+              </div>
             </div>
-            <div className={cardClass}>
-              <CardLabel icon={Icon.chart}>월 평균 수입</CardLabel>
-              <p className="mt-1 text-2xl font-semibold text-[#1F2A44]">
-                <AnimatedNumber
-                  value={data.summary.averageMonthlyIncome}
-                  format={money.full}
-                />
-              </p>
-            </div>
-            <div className={cardClass}>
-              <CardLabel icon={Icon.trophy}>수입이 가장 높은 달</CardLabel>
-              <p className="mt-1 text-2xl font-semibold text-[#1F2A44]">
-                {data.summary.bestMonth
-                  ? monthLong(data.summary.bestMonth)
-                  : "—"}
-                {bestMonthIsEstimated && (
-                  <span className="ml-1 text-sm font-normal text-[#9A927C]">
-                    (예상)
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
 
-          {/* ---------- Biểu đồ thu nhập ---------- */}
-          <section className={cardClass}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <SectionTitle icon={Icon.chart}>월별 수입</SectionTitle>
-              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#3C4557]">
-                {series.map((s) => (
-                  <li key={s.id} className="flex items-center gap-1.5">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: colorOf(s.id) }}
-                      aria-hidden="true"
+            <section className={ui.panel}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <SectionTitle icon={Icon.chart}>월별 수입</SectionTitle>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#4a4239]">
+                  {series.map((s) => (
+                    <li key={s.id} className="flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 rounded-sm"
+                        style={{ backgroundColor: colorOf(s.id) }}
+                        aria-hidden="true"
+                      />
+                      {s.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <IncomeStackedChart
+                months={data.months}
+                series={series}
+                colorOf={colorOf}
+                money={money}
+              />
+            </section>
+
+            <section className={ui.panel}>
+              <SectionTitle icon={Icon.trendUp} className="mb-3">
+                전월 대비
+              </SectionTitle>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {data.months.map((m) => (
+                  <li
+                    key={m.yearMonth}
+                    className="rounded-xl bg-[var(--accent-soft)] px-3 py-2"
+                  >
+                    <p className="text-[11px] text-[#7a7168]">
+                      {monthLong(m.yearMonth)}
+                      {m.isEstimated && " *"}
+                    </p>
+                    <p className="text-sm font-semibold text-[#17110b]">
+                      <AnimatedNumber
+                        value={m.totalIncome}
+                        format={money.full}
+                      />
+                    </p>
+                    <ChangeBadge
+                      rate={m.changeRate}
+                      estimated={m.isEstimated}
                     />
-                    {s.name}
                   </li>
                 ))}
               </ul>
-            </div>
-            <IncomeStackedChart
-              months={data.months}
-              series={series}
-              colorOf={colorOf}
-              money={money}
-            />
-          </section>
+              {data.months.some((m) => m.isEstimated) && (
+                <p className="mt-2 text-[11px] text-[#7a7168]">
+                  * 이번 달은 아직 확정되지 않은 예상 금액입니다
+                </p>
+              )}
+            </section>
 
-          {/* ---------- Tổng mỗi tháng + thay đổi ---------- */}
-          <section className={cardClass}>
-            <SectionTitle icon={Icon.trendUp} className="mb-3">
-              전월 대비
-            </SectionTitle>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              {data.months.map((m) => (
-                <li
-                  key={m.yearMonth}
-                  className="rounded-xl bg-[#F7F3EA] px-3 py-2"
-                >
-                  <p className="text-[11px] text-[#9A927C]">
-                    {monthLong(m.yearMonth)}
-                    {m.isEstimated && " *"}
-                  </p>
-                  <p className="text-sm font-semibold text-[#1F2A44]">
-                    <AnimatedNumber value={m.totalIncome} format={money.full} />
-                  </p>
-                  <ChangeBadge rate={m.changeRate} estimated={m.isEstimated} />
-                </li>
-              ))}
-            </ul>
-            {data.months.some((m) => m.isEstimated) && (
-              <p className="mt-2 text-[11px] text-[#9A927C]">
-                * 이번 달은 아직 확정되지 않은 예상 금액입니다
-              </p>
-            )}
-          </section>
-
-          {/* ---------- Giờ làm ---------- */}
-          <section className={cardClass}>
-            <SectionTitle icon={Icon.clock} className="mb-3">
-              월별 근무 시간
-            </SectionTitle>
-            <HoursChart months={data.months} />
-          </section>
-        </div>
-      )}
-    </main>
+            <section className={ui.panel}>
+              <SectionTitle icon={Icon.clock} className="mb-3">
+                월별 근무 시간
+              </SectionTitle>
+              <HoursChart months={data.months} />
+            </section>
+          </div>
+        )}
+      </main>
+    </ThemeScope>
   );
 }

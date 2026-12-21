@@ -8,6 +8,7 @@ import WeeklyWorkHoursCard, {
   formatDuration,
 } from "../components/WeeklyWorkHoursCard";
 import ExpiryMeter from "../components/ExpiryMeter";
+import { ThemeScope, ui, headingFontStyle } from "../components/theme";
 
 /**
  * Page này được render qua <Outlet /> của AppShell (layout route), nên
@@ -15,6 +16,9 @@ import ExpiryMeter from "../components/ExpiryMeter";
  * HomePage chỉ trả về:
  *   - <main>  : Lịch tuần (이번 주) + 지금 해야 할 일 (+ visa/giờ làm/học vấn ở < xl)
  *   - <aside> : Visa, giờ làm thêm, học vấn (>= xl)
+ *
+ * Màu sắc: dùng chung theme (components/theme.jsx), màu nhấn mặc định là cam.
+ * <ThemeScope> chỉ set biến --accent, không ảnh hưởng layout (display: contents).
  *
  * Dữ liệu: fetchMyDashboard() -> GraphQL `myDashboard` (1 request):
  *   visa, visaExpire, visaRemainingDays,
@@ -68,11 +72,11 @@ const DAY_LABELS = {
   SUNDAY: "일",
 };
 
-// Màu chấm theo mức độ cảnh báo
+// Màu chấm theo mức độ cảnh báo (màu ngữ nghĩa: đỏ / vàng / xanh dương)
 const SEVERITY_DOT = {
-  CRITICAL: "#C1502E",
-  WARNING: "#B87A1E",
-  INFO: "#6E9C8F",
+  CRITICAL: "#dc2626",
+  WARNING: "#d97706",
+  INFO: "#3b82f6",
 };
 const SEVERITY_ORDER = { CRITICAL: 0, WARNING: 1, INFO: 2 };
 
@@ -138,7 +142,7 @@ function CourseChip({ course }) {
   return (
     <div
       title={title}
-      className="break-words rounded-md border-l-4 border-[#1F2A44] bg-[#E6E7F1] px-2 py-1.5 text-[11px] leading-snug text-[#1F2A44]"
+      className="break-words rounded-md border-l-4 border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-1.5 text-[11px] leading-snug text-[#2a2118]"
     >
       {course.courseName}
     </div>
@@ -149,12 +153,12 @@ function ShiftChip({ shift }) {
   const done = shift.status === "COMPLETED";
   const hours = shiftHours(shift);
 
-  // Trùng giờ học: viền đỏ. Chỉ trùng ca làm khác: viền cam.
+  // Trùng giờ học: viền đỏ. Chỉ trùng ca làm khác: viền vàng.
   let conflictRing = "";
   if (shift.conflictCourse) {
-    conflictRing = "ring-2 ring-[#C1502E] ring-offset-1";
+    conflictRing = "ring-2 ring-red-600 ring-offset-1";
   } else if (shift.conflictShift) {
-    conflictRing = "ring-2 ring-[#D89B4A] ring-offset-1";
+    conflictRing = "ring-2 ring-amber-500 ring-offset-1";
   }
 
   const title = `${shift.workPlace} · ${formatTime(shift.startTime)}–${formatTime(
@@ -165,8 +169,8 @@ function ShiftChip({ shift }) {
 
   const className = `block truncate rounded-lg px-2 py-1.5 text-[11px] font-medium ${
     done
-      ? "bg-[#6E9C8F] text-white"
-      : "border border-dashed border-[#6E9C8F] bg-[#EAF2EE] text-[#3F6B5E]"
+      ? "bg-green-600 text-white"
+      : "border border-dashed border-green-600 bg-green-500/10 text-green-700"
   } ${conflictRing}`;
 
   // Ca bị trùng lịch: bấm để vào trang công việc (/jobs/:id/start) và chỉnh giờ
@@ -175,7 +179,7 @@ function ShiftChip({ shift }) {
       <Link
         to={jobStartPath(shift.contractId)}
         title={`${title} · 시간 조정`}
-        className={`${className} hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2A44]`}
+        className={`${className} hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]`}
       >
         {hours}h · {shift.workPlace}
       </Link>
@@ -196,19 +200,18 @@ function DayCell({ day, isToday }) {
     <div
       className={`min-h-[132px] rounded-2xl border p-2.5 ${
         isToday
-          ? "border-2 border-[#1F2A44] bg-[#F7F3EA]"
-          : "border-[#E9E0C9] bg-white/60"
+          ? "border-2 border-[var(--accent)] bg-[var(--accent-soft)]"
+          : "border-black/10 bg-white/60"
       }`}
     >
-      <p
-        className={`text-xs ${isSunday ? "text-[#C1502E]" : "text-[#8B8471]"}`}
-      >
+      <p className={`text-xs ${isSunday ? "text-red-600" : "text-[#7a7168]"}`}>
         {DAY_LABELS[day.dayOfWeek] ?? day.dayOfWeek}
       </p>
       <p
-        className={`font-serif text-xl font-semibold leading-tight ${
-          isSunday ? "text-[#C1502E]" : "text-[#1F2A44]"
+        className={`text-xl leading-tight ${
+          isSunday ? "text-red-600" : "text-[#17110b]"
         }`}
+        style={headingFontStyle}
       >
         {dayNumber(day.date)}
       </p>
@@ -247,7 +250,7 @@ function WeekScheduleCard({ week, isLoading }) {
 
     if (remaining < 0) {
       return (
-        <p className="rounded-xl bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
+        <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600">
           완료 {formatDuration(completedWorkMinutes)} · 예정{" "}
           {formatDuration(plannedWorkMinutes)} · 주간 허용 시간을{" "}
           <b>{formatDuration(-remaining)}</b> 초과했어요
@@ -255,7 +258,7 @@ function WeekScheduleCard({ week, isLoading }) {
       );
     }
     return (
-      <p className="rounded-xl bg-[#E8F0EC] px-4 py-3 text-sm text-[#2F4A42]">
+      <p className="rounded-xl bg-green-500/10 px-4 py-3 text-sm text-green-700">
         완료 {formatDuration(completedWorkMinutes)} · 예정{" "}
         {formatDuration(plannedWorkMinutes)} · 이번 주{" "}
         <b>{formatDuration(remaining)}</b> 더 근무할 수 있어요 (주말 제외)
@@ -264,10 +267,10 @@ function WeekScheduleCard({ week, isLoading }) {
   }, [summary]);
 
   return (
-    <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+    <section className={ui.panel}>
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-[#6B6450]">
+        <h2 className={ui.panelTitle}>
           이번 주
           {week && (
             <>
@@ -277,27 +280,21 @@ function WeekScheduleCard({ week, isLoading }) {
           )}
         </h2>
         <div className="flex items-center gap-3">
-          <Link
-            to={TIMETABLE_PATH}
-            className="text-xs text-[#3C4557] underline underline-offset-2 hover:text-[#1F2A44]"
-          >
+          <Link to={TIMETABLE_PATH} className={ui.textLink}>
             시간표 전체 보기 →
           </Link>
-          <Link
-            to={JOBS_PATH}
-            className="rounded-full bg-[#1F2A44] px-4 py-2 text-xs font-medium text-white hover:bg-[#2C3A5C]"
-          >
+          <Link to={JOBS_PATH} className={ui.smallPrimaryBtn}>
             + 근무 추가
           </Link>
         </div>
       </div>
 
       {isLoading ? (
-        <p className="py-10 text-center text-sm text-[#9A927C]">
+        <p className="py-10 text-center text-sm text-[#9a9189]">
           불러오는 중...
         </p>
       ) : !week ? (
-        <p className="rounded-xl border border-dashed border-[#E3DAC4] px-4 py-8 text-center text-sm text-[#9A927C]">
+        <p className={`${ui.emptyBox} py-8`}>
           이번 주 일정을 불러오지 못했습니다.
         </p>
       ) : (
@@ -316,27 +313,29 @@ function WeekScheduleCard({ week, isLoading }) {
           </div>
 
           {/* Chú giải */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B6450]">
-            <LegendItem swatch={<span className="h-2.5 w-2.5 bg-[#1F2A44]" />}>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6b625a]">
+            <LegendItem
+              swatch={<span className="h-2.5 w-2.5 bg-[var(--accent)]" />}
+            >
               수업
             </LegendItem>
-            <LegendItem swatch={<span className="h-2.5 w-2.5 bg-[#6E9C8F]" />}>
+            <LegendItem swatch={<span className="h-2.5 w-2.5 bg-green-600" />}>
               근무 완료
             </LegendItem>
             <LegendItem
               swatch={
-                <span className="h-2.5 w-2.5 border border-dashed border-[#6E9C8F]" />
+                <span className="h-2.5 w-2.5 border border-dashed border-green-600" />
               }
             >
               근무 예정
             </LegendItem>
             <LegendItem
-              swatch={<span className="h-2.5 w-2.5 border border-[#C1502E]" />}
+              swatch={<span className="h-2.5 w-2.5 border border-red-600" />}
             >
               수업과 겹침
             </LegendItem>
             <LegendItem
-              swatch={<span className="h-2.5 w-2.5 border border-[#D89B4A]" />}
+              swatch={<span className="h-2.5 w-2.5 border border-amber-500" />}
             >
               근무끼리 겹침
             </LegendItem>
@@ -366,21 +365,17 @@ function TodoCard({ alerts, isLoading }) {
   const hiddenCount = sorted.length - visible.length;
 
   return (
-    <section className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-      <h3 className="mb-3 text-sm font-semibold text-[#6B6450]">
-        지금 해야 할 일
-      </h3>
+    <section className={ui.panel}>
+      <h3 className={`mb-3 ${ui.panelTitle}`}>지금 해야 할 일</h3>
 
       {isLoading ? (
-        <p className="py-4 text-center text-sm text-[#9A927C]">
+        <p className="py-4 text-center text-sm text-[#9a9189]">
           불러오는 중...
         </p>
       ) : sorted.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
-          지금 처리할 일이 없어요.
-        </p>
+        <p className={ui.emptyBox}>지금 처리할 일이 없어요.</p>
       ) : (
-        <ul className="divide-y divide-[#EFE8D5] border-t border-[#EFE8D5]">
+        <ul className="divide-y divide-black/5 border-t border-black/5">
           {visible.map((a, idx) => {
             const action = ALERT_ACTIONS[a.code];
             return (
@@ -391,17 +386,17 @@ function TodoCard({ alerts, isLoading }) {
                 <span
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{
-                    backgroundColor: SEVERITY_DOT[a.severity] ?? "#9A927C",
+                    backgroundColor: SEVERITY_DOT[a.severity] ?? "#9a9189",
                   }}
                   aria-label={a.severity}
                 />
-                <p className="min-w-0 flex-1 text-sm leading-snug text-[#212A3B]">
+                <p className="min-w-0 flex-1 text-sm leading-snug text-[#2a2118]">
                   {a.message}
                 </p>
                 {action && (
                   <Link
                     to={resolveAlertPath(a, action)}
-                    className="shrink-0 rounded-full border border-[#E3DAC4] px-4 py-2 text-xs font-medium text-[#1F2A44] hover:bg-[#EFE8D5]"
+                    className={ui.smallOutlineBtn}
                   >
                     {action.label}
                   </Link>
@@ -416,7 +411,7 @@ function TodoCard({ alerts, isLoading }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-3 w-full rounded-xl border border-dashed border-[#E3DAC4] py-2 text-xs font-medium text-[#6B6450] hover:bg-[#F7F3EA]"
+          className="mt-3 w-full rounded-xl border border-dashed border-black/10 py-2 text-xs font-medium text-[#6b625a] hover:bg-[var(--accent-soft)] transition-colors"
         >
           {expanded ? "접기" : `${hiddenCount}개 더 보기`}
         </button>
@@ -469,13 +464,11 @@ export default function HomePage() {
     return (
       <>
         {/* --- Visa info --- */}
-        <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
-          <h4 className="mb-2 text-xs font-semibold text-[#6B6450]">
-            비자 정보
-          </h4>
+        <div className={ui.panel}>
+          <h4 className={`mb-2 ${ui.panelSubTitle}`}>비자 정보</h4>
 
           <div className="flex items-center justify-between">
-            <span className="font-serif text-lg font-semibold text-[#1F2A44]">
+            <span className="text-lg text-[#17110b]" style={headingFontStyle}>
               {isLoadingDashboard
                 ? "불러오는 중..."
                 : (VISA_LABELS[dashboard.visa] ??
@@ -483,7 +476,7 @@ export default function HomePage() {
                   "데이터 없음")}
             </span>
             {isLanguageVisa && (
-              <span className="rounded-full bg-[#E7F0EC] px-2 py-0.5 text-[10px] font-medium text-[#4E7C6E]">
+              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">
                 어학연수 비자
               </span>
             )}
@@ -503,20 +496,19 @@ export default function HomePage() {
         />
 
         {/* --- TOPIK & GPA info --- */}
-        <div className="rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+        <div className={ui.panel}>
           <div className="mb-3 flex items-center gap-2">
-            <Icon.chart className="h-4 w-4 text-[#6E9C8F]" />
-            <h4 className="text-xs font-semibold text-[#6B6450]">학업 정보</h4>
+            <Icon.chart className={`h-4 w-4 ${ui.accentText}`} />
+            <h4 className={ui.panelSubTitle}>학업 정보</h4>
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-sm text-[#3C4557]">TOPIK 등급</span>
+            <span className="text-sm text-[#4a4239]">TOPIK 등급</span>
             <span
               className={
-                hasTopik
-                  ? "font-serif text-sm text-[#1F2A44]"
-                  : "font-serif text-sm text-[#9A927C]"
+                hasTopik ? "text-sm text-[#17110b]" : "text-sm text-[#9a9189]"
               }
+              style={headingFontStyle}
             >
               {isLoadingDashboard
                 ? "불러오는 중..."
@@ -535,18 +527,15 @@ export default function HomePage() {
             />
           )}
 
-          <div className="mt-4 flex items-center justify-between border-t border-[#E3DAC4] pt-4">
-            <span className="text-sm text-[#3C4557]">평점 (GPA)</span>
-            <span className="font-serif text-2xl text-[#1F2A44]">
+          <div className="mt-4 flex items-center justify-between border-t border-black/10 pt-4">
+            <span className="text-sm text-[#4a4239]">평점 (GPA)</span>
+            <span className="text-2xl text-[#17110b]" style={headingFontStyle}>
               {dashboard.gpa?.toFixed(2) ?? "—"}
             </span>
           </div>
         </div>
 
-        <Link
-          to={PROFILE_SETTING_PATH}
-          className="block w-full rounded-2xl border border-dashed border-[#C9BE9E] px-4 py-3 text-center text-xs font-medium text-[#9A927C] hover:bg-white/60"
-        >
+        <Link to={PROFILE_SETTING_PATH} className={ui.dashedBtn}>
           프로필 편집
         </Link>
       </>
@@ -554,14 +543,10 @@ export default function HomePage() {
   }
 
   return (
-    <>
+    <ThemeScope>
       {/* ============ CENTER: 이번 주 + 지금 해야 할 일 ============ */}
       <main className="min-w-0 flex-1 space-y-5">
-        {dashboardError && (
-          <div className="rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
-            {dashboardError}
-          </div>
-        )}
+        {dashboardError && <div className={ui.error}>{dashboardError}</div>}
 
         <WeekScheduleCard week={week} isLoading={isLoadingDashboard} />
 
@@ -575,6 +560,6 @@ export default function HomePage() {
       <aside className="hidden w-80 shrink-0 xl:block">
         <div className="sticky top-24 space-y-4">{renderProfileInfo()}</div>
       </aside>
-    </>
+    </ThemeScope>
   );
 }

@@ -1,5 +1,6 @@
 //components/StudentCard.jsx
 import React, { useEffect, useRef, useState } from "react";
+import { ui, headingFontStyle } from "./theme";
 
 /**
  * StudentCard.jsx
@@ -10,7 +11,7 @@ import React, { useEffect, useRef, useState } from "react";
  * Props:
  *   fullName         : chỉ dùng cho alt của ảnh và chữ cái viết tắt khi không có avatar
  *   avatarUrl        : string | null
- *   isLanguageVisa   : boolean  -> dải màu xanh ngọc (어학연수) hoặc cam (khác)
+ *   isLanguageVisa   : boolean  -> dải màu xanh lá (어학연수) hoặc cam theme (khác)
  *   isLoading        : boolean
  *   error            : string | null
  *
@@ -19,8 +20,13 @@ import React, { useEffect, useRef, useState } from "react";
  *   isAvatarUploading    : đang upload (overlay + spinner luôn hiện)
  *   avatarError          : chuỗi lỗi upload | null
  *   avatarSuccess        : true -> hiện "아바타가 변경되었습니다"
+ *
+ * Màu: dùng theme chung (khối sáng giống các card khác, dải màu cam ở đáy).
  * -----------------------------------------------------------------------
  */
+
+// Khối của theme nhưng không có padding (dải màu ở đáy sát mép card)
+const cardClass = `${ui.panel.replace("p-5", "p-0")} overflow-hidden`;
 
 function getInitials(fullName) {
   const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
@@ -97,11 +103,11 @@ export default function StudentCard({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E3DAC4] bg-[#1F2A44] text-[#F7F3EA] shadow-sm">
-      <div className="flex items-center justify-between px-4 pt-3 text-[11px] font-mono uppercase tracking-widest text-[#B7C4D9]">
+    <div className={cardClass}>
+      <div className="flex items-center justify-between px-4 pt-3 text-[11px] font-mono uppercase tracking-widest text-[#9a9189]">
         <span>학생증</span>
         {error && (
-          <span className="text-[#E39B7B]" title={error}>
+          <span className="text-red-600" title={error}>
             불러오기 오류
           </span>
         )}
@@ -109,7 +115,7 @@ export default function StudentCard({
 
       <div className="flex flex-col items-center px-4 pb-4 pt-3">
         {isLoading ? (
-          <div className="h-20 w-20 animate-pulse rounded-xl bg-[#2C3A5C] motion-reduce:animate-none" />
+          <div className="h-20 w-20 animate-pulse rounded-xl bg-black/10 motion-reduce:animate-none" />
         ) : (
           <button
             type="button"
@@ -124,11 +130,14 @@ export default function StudentCard({
               <img
                 src={avatarUrl}
                 alt={fullName ?? "avatar"}
-                className="h-20 w-20 rounded-xl object-cover ring-1 ring-[#3C4B6E]"
+                className="h-20 w-20 rounded-xl object-cover ring-1 ring-black/10"
                 onError={() => setAvatarFailed(true)}
               />
             ) : (
-              <div className="grid h-20 w-20 place-items-center rounded-xl bg-[#6E9C8F] font-serif text-2xl text-white">
+              <div
+                className="grid h-20 w-20 place-items-center rounded-xl bg-[var(--accent)] text-2xl text-white"
+                style={headingFontStyle}
+              >
                 {getInitials(fullName)}
               </div>
             )}
@@ -162,23 +171,23 @@ export default function StudentCard({
         )}
 
         {isAvatarUploading && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#B7C4D9]">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#6b625a]">
             <SpinnerIcon className="h-3 w-3 animate-spin motion-reduce:animate-none" />
             업로드 중...
           </p>
         )}
         {avatarSuccess && !isAvatarUploading && (
-          <p className="mt-2 text-xs text-[#9ED3BF]">아바타가 변경되었습니다</p>
+          <p className="mt-2 text-xs text-green-700">아바타가 변경되었습니다</p>
         )}
         {avatarError && (
-          <p className="mt-2 text-center text-xs text-[#F0A98F]">
-            {avatarError}
-          </p>
+          <p className="mt-2 text-center text-xs text-red-600">{avatarError}</p>
         )}
       </div>
 
       <div
-        className={`h-1.5 w-full ${isLanguageVisa ? "bg-[#6E9C8F]" : "bg-[#D89B4A]"}`}
+        className={`h-1.5 w-full ${
+          isLanguageVisa ? "bg-green-600" : "bg-[var(--accent)]"
+        }`}
       />
     </div>
   );

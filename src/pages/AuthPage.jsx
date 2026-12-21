@@ -19,6 +19,15 @@ import {
 import { decodeJwtPayload } from "../components/jwt";
 import { Icon } from "../components/icons";
 import { BrandLogo } from "../components/Brand";
+import {
+  ThemedPage,
+  Card,
+  ThemeToggle,
+  ui,
+  useTheme,
+  headingFontStyle,
+  accentGradientStyle,
+} from "../components/theme";
 
 const initialFormState = {
   username: "",
@@ -52,41 +61,6 @@ const initialFindPasswordState = {
   email: "",
 };
 
-// ===== Theme (nút góc trên bên phải chuyển qua lại) =====
-const THEMES = {
-  orange: {
-    accent: "#c9683a",
-    soft: "rgba(201, 104, 58, 0.1)",
-    tint: "rgba(38, 24, 14, 0.5)",
-  },
-  pink: {
-    accent: "#b8405f",
-    soft: "rgba(184, 64, 95, 0.1)",
-    tint: "rgba(38, 16, 24, 0.5)",
-  },
-};
-
-// Font cho tiêu đề "Welcome Back". Có thể chuyển dòng @import này sang
-// <head> của index.html (dạng thẻ <link>) nếu muốn tải font sớm hơn.
-const HEADING_FONT_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap');`;
-
-// ===== Shared light theme classes (màu nhấn lấy từ biến --accent) =====
-// Lưu ý: input/select dùng text-base (16px) để iOS Safari không tự zoom khi focus.
-const inputClass =
-  "w-full px-4 py-3 rounded-xl bg-white/70 border border-black/10 text-[#2a2118] placeholder-[#9a9189] text-base outline-none transition-colors focus:border-[var(--accent)] focus:bg-white";
-const disabledInputClass =
-  "bg-black/[0.03] text-[#b0a89f] cursor-not-allowed border-black/5";
-const primaryBtnClass =
-  "mt-2 px-4 py-3 rounded-xl font-semibold text-sm text-white bg-[var(--accent)] hover:brightness-110 transition disabled:opacity-60 active:scale-[0.98]";
-const secondaryLinkClass =
-  "text-sm text-[#7a7168] hover:text-[var(--accent)] text-center transition-colors flex items-center justify-center gap-1";
-const checkBtnClass =
-  "px-4 py-3 text-sm font-medium text-[var(--accent)] border border-[var(--accent)] rounded-xl hover:bg-[var(--accent-soft)] whitespace-nowrap disabled:opacity-50 transition-colors";
-const fieldIconClass =
-  "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9a9189] pointer-events-none";
-const socialBtnClass =
-  "flex items-center justify-center gap-2 py-3 rounded-xl bg-white/70 border border-black/10 text-sm font-semibold text-[#2a2118] hover:bg-white transition-colors disabled:opacity-60";
-
 // Role -> đường dẫn điều hướng sau khi đăng nhập thành công
 const ROLE_REDIRECT = {
   ROLE_ADMIN: "/admin",
@@ -110,7 +84,7 @@ function FloatingField({
 
   return (
     <div className="relative">
-      <LeadIcon className={fieldIconClass} />
+      <LeadIcon className={ui.fieldIcon} />
       <input
         type={type}
         name={name}
@@ -120,7 +94,7 @@ function FloatingField({
         onBlur={() => setFocused(false)}
         placeholder={floated ? "" : label}
         autoComplete={autoComplete}
-        className={`${inputClass} pl-10 ${right ? "pr-11" : ""}`}
+        className={`${ui.input} pl-10 ${right ? "pr-11" : ""}`}
         required
       />
       <span
@@ -167,11 +141,9 @@ function AuthPage() {
   const [findPasswordSuccessMessage, setFindPasswordSuccessMessage] =
     useState("");
 
-  // Theme + hiện/ẩn mật khẩu
-  const [themeKey, setThemeKey] = useState("orange");
+  // Theme (dùng chung, nhớ lựa chọn giữa các page) + hiện/ẩn mật khẩu
+  const { themeKey, toggleTheme } = useTheme();
   const [showPassword, setShowPassword] = useState(false);
-  const theme = THEMES[themeKey];
-  const nextThemeKey = themeKey === "orange" ? "pink" : "orange";
 
   const today = new Date().toISOString().split("T")[0];
   // TOPIK 등급이 "기타/모름"이면 TOPIK 유효기간만 입력받지 않는다. (GPA와는 무관)
@@ -476,11 +448,7 @@ function AuthPage() {
     const ResultIcon = result.available ? Icon.check : Icon.alert;
 
     return (
-      <p
-        className={`flex items-center gap-1 text-xs px-1 ${
-          result.available ? "text-green-600" : "text-red-600"
-        }`}
-      >
+      <p className={result.available ? ui.checkOk : ui.checkFail}>
         <ResultIcon className="w-3.5 h-3.5 shrink-0" />
         {result.message}
       </p>
@@ -488,79 +456,32 @@ function AuthPage() {
   };
 
   return (
-    <div
-      className="min-h-screen relative overflow-hidden px-4 pt-20 pb-12 sm:py-12 flex flex-col items-center justify-center"
-      style={{
-        "--accent": theme.accent,
-        "--accent-soft": theme.soft,
-      }}
-    >
-      {/* font tiêu đề */}
-      <style>{HEADING_FONT_CSS}</style>
-
-      {/* background: giữ ảnh nền cũ, phủ lớp màu nhạt đổi theo theme */}
-      <div
-        className="fixed inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('/auth-background.png')" }}
-      />
-      <div
-        className="fixed inset-0 transition-colors duration-700"
-        style={{ backgroundColor: theme.tint }}
-      />
-
+    <ThemedPage themeKey={themeKey}>
       {/* brand (góc trên trái) */}
-      <Link
-        to="/"
-        className="absolute left-5 top-5 z-10 flex items-center gap-2 text-lg font-bold text-white/90"
-      >
+      <Link to="/" className={ui.brandLink}>
         <BrandLogo />
         KLifeOS
       </Link>
 
       {/* nút chuyển giao diện (góc trên phải) */}
-      <button
-        type="button"
-        onClick={() => setThemeKey(nextThemeKey)}
-        aria-label="테마 변경"
-        title="테마 변경"
-        className="absolute right-5 top-5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/70 backdrop-blur transition hover:scale-105 active:scale-95"
-      >
-        <span
-          className="block h-4 w-4 rounded-full transition-colors duration-500"
-          style={{ backgroundColor: THEMES[nextThemeKey].accent }}
-        />
-      </button>
+      <ThemeToggle themeKey={themeKey} onToggle={toggleTheme} />
 
       {/* ===== Auth card ===== */}
-      <div
-        className={`relative z-10 w-full rounded-2xl border border-black/5 bg-[#faf7f2]/95 p-6 sm:p-8 shadow-[0_16px_40px_-20px_rgba(0,0,0,0.5)] ${
-          mode === "register" ? "max-w-xl" : "max-w-md"
-        }`}
-      >
+      <Card wide={mode === "register"}>
         {mode === "login" && (
           <div className="flex flex-col items-center text-center mb-6">
             <Icon.sunrise className="w-12 h-12 mb-4" />
             <h1
               className="text-4xl sm:text-[2.75rem] leading-none tracking-tight text-[#17110b]"
-              style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}
+              style={headingFontStyle}
             >
               Welcome{" "}
-              <span
-                className="italic pr-1"
-                style={{
-                  fontWeight: 500,
-                  backgroundImage:
-                    "linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #f2b872))",
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  color: "transparent",
-                }}
-              >
+              <span className="italic pr-1" style={accentGradientStyle}>
                 Back
               </span>
             </h1>
             <span className="mt-3 block h-1 w-10 rounded-full bg-[var(--accent)] opacity-80" />
-            <p className="mt-3 text-sm text-[#6b625a]">
+            <p className={`mt-3 ${ui.subText}`}>
               로그인하려면 정보를 입력해주세요.
             </p>
           </div>
@@ -569,46 +490,46 @@ function AuthPage() {
         {mode === "register" && (
           <div className="flex flex-col items-center text-center mb-6">
             <Icon.sunrise className="w-12 h-12 mb-4" />
-            <h1 className="text-3xl font-bold text-[#17110b]">회원가입</h1>
-            <p className="mt-1 text-sm text-[#6b625a]">
+            <h1 className={ui.heading}>회원가입</h1>
+            <p className={`mt-1 ${ui.subText}`}>
               가입하려면 정보를 입력해주세요.
             </p>
           </div>
         )}
 
         {mode === "find" && (
-          <div className="mb-6 border-b border-black/10 pb-3">
-            <h2 className="text-lg font-bold text-[#17110b] flex items-center gap-2">
-              <Icon.search className="w-4.5 h-4.5 text-[var(--accent)]" />
+          <div className={ui.sectionHeader}>
+            <h2 className={ui.subHeading}>
+              <Icon.search className={`w-4.5 h-4.5 ${ui.accentText}`} />
               계정 찾기
             </h2>
-            <p className="text-sm text-[#6b625a] mt-1">
+            <p className={`${ui.subText} mt-1`}>
               가입 시 등록한 이메일을 입력해주세요.
             </p>
           </div>
         )}
 
         {mode === "findPassword" && (
-          <div className="mb-6 border-b border-black/10 pb-3">
-            <h2 className="text-lg font-bold text-[#17110b] flex items-center gap-2">
-              <Icon.unlock className="w-4.5 h-4.5 text-[var(--accent)]" />
+          <div className={ui.sectionHeader}>
+            <h2 className={ui.subHeading}>
+              <Icon.unlock className={`w-4.5 h-4.5 ${ui.accentText}`} />
               비밀번호 재설정
             </h2>
-            <p className="text-sm text-[#6b625a] mt-1">
+            <p className={`${ui.subText} mt-1`}>
               가입 시 등록한 아이디와 이메일을 입력해주세요.
             </p>
           </div>
         )}
 
         {successMessage && (
-          <div className="mb-4 px-4 py-2 bg-green-500/10 text-green-700 text-sm rounded-lg flex items-center gap-2">
+          <div className={`mb-4 ${ui.success}`}>
             <Icon.check className="w-4 h-4 shrink-0" />
             <span>{successMessage}</span>
           </div>
         )}
 
         {error && (
-          <div className="mb-4 px-4 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg flex items-center gap-2">
+          <div className={`mb-4 ${ui.error}`}>
             <Icon.alert className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -650,24 +571,20 @@ function AuthPage() {
               }
             />
 
-            <button
-              type="submit"
-              disabled={loading}
-              className={primaryBtnClass}
-            >
+            <button type="submit" disabled={loading} className={ui.primaryBtn}>
               {loading ? "로그인 중..." : "로그인"}
             </button>
 
             <div className="flex items-center gap-3 text-xs text-[#9a9189]">
-              <span className="h-px flex-1 bg-black/10" />
+              <span className={ui.divider} />
               또는 다음으로 계속
-              <span className="h-px flex-1 bg-black/10" />
+              <span className={ui.divider} />
             </div>
 
             <button
               type="button"
               onClick={() => handleSocialLogin("Google")}
-              className={socialBtnClass}
+              className={ui.socialBtn}
             >
               <Icon.google className="w-4 h-4" />
               {socialLoading ? "Google 로그인 중..." : "Google로 계속하기"}
@@ -677,7 +594,7 @@ function AuthPage() {
               <button
                 type="button"
                 onClick={() => switchMode("findPassword")}
-                className="font-semibold text-[#2a2118] hover:text-[var(--accent)] transition-colors"
+                className={ui.strongLink}
               >
                 비밀번호를 잊으셨나요?
               </button>
@@ -686,7 +603,7 @@ function AuthPage() {
                 <button
                   type="button"
                   onClick={() => switchMode("register")}
-                  className="font-semibold text-[#2a2118] hover:text-[var(--accent)] transition-colors"
+                  className={ui.strongLink}
                 >
                   회원가입
                 </button>
@@ -696,7 +613,7 @@ function AuthPage() {
             <button
               type="button"
               onClick={() => switchMode("find")}
-              className="text-xs text-[#7a7168] hover:text-[var(--accent)] text-center transition-colors"
+              className={ui.mutedLink}
             >
               아이디를 잊으셨나요?
             </button>
@@ -707,26 +624,26 @@ function AuthPage() {
           <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="relative">
-                <Icon.user className={fieldIconClass} />
+                <Icon.user className={ui.fieldIcon} />
                 <input
                   type="text"
                   name="lastName"
                   placeholder="성"
                   value={formData.lastName}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10`}
+                  className={`${ui.input} pl-10`}
                   required
                 />
               </div>
               <div className="relative">
-                <Icon.user className={fieldIconClass} />
+                <Icon.user className={ui.fieldIcon} />
                 <input
                   type="text"
                   name="firstName"
                   placeholder="이름"
                   value={formData.firstName}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10`}
+                  className={`${ui.input} pl-10`}
                   required
                 />
               </div>
@@ -735,14 +652,14 @@ function AuthPage() {
             <div className="flex flex-col gap-1">
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <div className="relative flex-1 min-w-[10rem]">
-                  <Icon.user className={fieldIconClass} />
+                  <Icon.user className={ui.fieldIcon} />
                   <input
                     type="text"
                     name="username"
                     placeholder="아이디"
                     value={formData.username}
                     onChange={handleChange}
-                    className={`${inputClass} pl-10`}
+                    className={`${ui.input} pl-10`}
                     required
                   />
                 </div>
@@ -750,7 +667,7 @@ function AuthPage() {
                   type="button"
                   onClick={() => handleCheckDuplicate("username")}
                   disabled={checkResults.username?.checking}
-                  className={checkBtnClass}
+                  className={ui.outlineBtn}
                 >
                   {checkResults.username?.checking ? "확인 중..." : "중복 확인"}
                 </button>
@@ -760,32 +677,32 @@ function AuthPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="relative">
-                <Icon.lock className={fieldIconClass} />
+                <Icon.lock className={ui.fieldIcon} />
                 <input
                   type="password"
                   name="password"
                   placeholder="비밀번호"
                   value={formData.password}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10`}
+                  className={`${ui.input} pl-10`}
                   required
                 />
               </div>
               <div className="relative">
-                <Icon.lock className={fieldIconClass} />
+                <Icon.lock className={ui.fieldIcon} />
                 <input
                   type="password"
                   name="confirmPassword"
                   placeholder="비밀번호 확인"
                   value={formData.confirmPassword}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10`}
+                  className={`${ui.input} pl-10`}
                   required
                 />
               </div>
             </div>
 
-            <p className="text-xs text-[#7a7168] px-1 leading-relaxed -mt-2">
+            <p className={`${ui.hint} -mt-2`}>
               비밀번호는 8자 이상이며 숫자와 특수문자(!, @, #, $, %)를 포함해야
               합니다.
             </p>
@@ -793,14 +710,14 @@ function AuthPage() {
             <div className="flex flex-col gap-1">
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <div className="relative flex-1 min-w-[10rem]">
-                  <Icon.mail className={fieldIconClass} />
+                  <Icon.mail className={ui.fieldIcon} />
                   <input
                     type="email"
                     name="email"
                     placeholder="이메일"
                     value={formData.email}
                     onChange={handleChange}
-                    className={`${inputClass} pl-10`}
+                    className={`${ui.input} pl-10`}
                     required
                   />
                 </div>
@@ -808,7 +725,7 @@ function AuthPage() {
                   type="button"
                   onClick={() => handleCheckDuplicate("email")}
                   disabled={checkResults.email?.checking}
-                  className={checkBtnClass}
+                  className={ui.outlineBtn}
                 >
                   {checkResults.email?.checking ? "확인 중..." : "중복 확인"}
                 </button>
@@ -819,14 +736,14 @@ function AuthPage() {
             <div className="flex flex-col gap-1">
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <div className="relative flex-1 min-w-[10rem]">
-                  <Icon.phone className={fieldIconClass} />
+                  <Icon.phone className={ui.fieldIcon} />
                   <input
                     type="tel"
                     name="phone"
                     placeholder="휴대폰 번호 (- 없이 숫자만)"
                     value={formData.phone}
                     onChange={handleChange}
-                    className={`${inputClass} pl-10`}
+                    className={`${ui.input} pl-10`}
                     required
                   />
                 </div>
@@ -834,7 +751,7 @@ function AuthPage() {
                   type="button"
                   onClick={() => handleCheckDuplicate("phone")}
                   disabled={checkResults.phone?.checking}
-                  className={checkBtnClass}
+                  className={ui.outlineBtn}
                 >
                   {checkResults.phone?.checking ? "확인 중..." : "중복 확인"}
                 </button>
@@ -844,12 +761,12 @@ function AuthPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="relative">
-                <Icon.visa className={fieldIconClass} />
+                <Icon.visa className={ui.fieldIcon} />
                 <select
                   name="visa"
                   value={formData.visa}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10 appearance-none`}
+                  className={`${ui.input} pl-10 appearance-none`}
                   required
                 >
                   <option value="" disabled className="bg-white text-[#2a2118]">
@@ -868,14 +785,14 @@ function AuthPage() {
               </div>
 
               <div className="relative">
-                <Icon.calendar className={fieldIconClass} />
+                <Icon.calendar className={ui.fieldIcon} />
                 <input
                   type="date"
                   name="visaExpire"
                   min={today}
                   value={formData.visaExpire}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10`}
+                  className={`${ui.input} pl-10`}
                   required
                 />
               </div>
@@ -883,12 +800,12 @@ function AuthPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="relative">
-                <Icon.book className={fieldIconClass} />
+                <Icon.book className={ui.fieldIcon} />
                 <select
                   name="topikLevel"
                   value={formData.topikLevel}
                   onChange={handleChange}
-                  className={`${inputClass} pl-10 appearance-none`}
+                  className={`${ui.input} pl-10 appearance-none`}
                   required
                 >
                   <option value="" disabled className="bg-white text-[#2a2118]">
@@ -907,7 +824,7 @@ function AuthPage() {
               </div>
 
               <div className="relative">
-                <Icon.calendar className={fieldIconClass} />
+                <Icon.calendar className={ui.fieldIcon} />
                 <input
                   type="date"
                   name="topikExpire"
@@ -916,8 +833,8 @@ function AuthPage() {
                   onChange={handleChange}
                   disabled={isTopikUnknown}
                   placeholder="TOPIK 유효기간"
-                  className={`${inputClass} pl-10 ${
-                    isTopikUnknown ? disabledInputClass : ""
+                  className={`${ui.input} pl-10 ${
+                    isTopikUnknown ? ui.inputDisabled : ""
                   }`}
                   required={!isTopikUnknown}
                 />
@@ -926,7 +843,7 @@ function AuthPage() {
 
             <div className="flex flex-col gap-1">
               <div className="relative">
-                <Icon.chart className={fieldIconClass} />
+                <Icon.chart className={ui.fieldIcon} />
                 <input
                   type="number"
                   step="0.01"
@@ -937,27 +854,27 @@ function AuthPage() {
                   value={formData.gpa}
                   onChange={handleChange}
                   disabled={isVisaAcademicRestricted}
-                  className={`${inputClass} pl-10 ${
-                    isVisaAcademicRestricted ? disabledInputClass : ""
+                  className={`${ui.input} pl-10 ${
+                    isVisaAcademicRestricted ? ui.inputDisabled : ""
                   }`}
                 />
               </div>
               {isVisaAcademicRestricted && (
-                <p className="text-xs text-[var(--accent)] px-1">
+                <p className={`text-xs ${ui.accentText} px-1`}>
                   해당 비자는 GPA 입력이 필요하지 않습니다
                 </p>
               )}
             </div>
 
             <div className="relative">
-              <Icon.graduationCap className={fieldIconClass} />
+              <Icon.graduationCap className={ui.fieldIcon} />
               <select
                 name="academicYear"
                 value={formData.academicYear}
                 onChange={handleChange}
                 disabled={isVisaAcademicRestricted}
-                className={`${inputClass} pl-10 appearance-none ${
-                  isVisaAcademicRestricted ? disabledInputClass : ""
+                className={`${ui.input} pl-10 appearance-none ${
+                  isVisaAcademicRestricted ? ui.inputDisabled : ""
                 }`}
                 required={!isVisaAcademicRestricted}
               >
@@ -984,23 +901,19 @@ function AuthPage() {
                 name="certifiedUniversity"
                 checked={formData.certifiedUniversity}
                 onChange={handleChange}
-                className="w-4 h-4 rounded border-black/20 accent-[var(--accent)]"
+                className={ui.checkbox}
               />
-              <Icon.building className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <Icon.building className={`w-4 h-4 ${ui.accentText} shrink-0`} />
               인증대학에 재학 중입니다
             </label>
 
-            <p className="text-xs text-[#7a7168] px-1 leading-relaxed">
+            <p className={ui.hint}>
               인증대학이란 정부가 정한 교육 및 유학생 관리 기준을 충족한 대학을
               의미합니다. 인증대학 여부는 외국인 유학생의 시간제취업 가능 시간
               등을 판단하는 데 활용됩니다.
             </p>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className={primaryBtnClass}
-            >
+            <button type="submit" disabled={loading} className={ui.primaryBtn}>
               {loading ? "처리 중..." : "회원가입"}
             </button>
 
@@ -1009,7 +922,7 @@ function AuthPage() {
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className="font-semibold text-[#2a2118] hover:text-[var(--accent)] transition-colors"
+                className={ui.strongLink}
               >
                 로그인
               </button>
@@ -1020,28 +933,28 @@ function AuthPage() {
         {mode === "find" && (
           <form className="flex flex-col gap-4" onSubmit={handleFindSubmit}>
             {findSuccessMessage && (
-              <div className="px-4 py-2 bg-green-500/10 text-green-700 text-sm rounded-lg flex items-center gap-2">
+              <div className={ui.success}>
                 <Icon.check className="w-4 h-4 shrink-0" />
                 <span>{findSuccessMessage}</span>
               </div>
             )}
 
             {findError && (
-              <div className="px-4 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg flex items-center gap-2">
+              <div className={ui.error}>
                 <Icon.alert className="w-4 h-4 shrink-0" />
                 <span>{findError}</span>
               </div>
             )}
 
             <div className="relative">
-              <Icon.mail className={fieldIconClass} />
+              <Icon.mail className={ui.fieldIcon} />
               <input
                 type="email"
                 name="email"
                 placeholder="가입한 이메일 주소"
                 value={findData.email}
                 onChange={handleFindChange}
-                className={`${inputClass} pl-10`}
+                className={`${ui.input} pl-10`}
                 required
               />
             </div>
@@ -1049,7 +962,7 @@ function AuthPage() {
             <button
               type="submit"
               disabled={findLoading}
-              className={primaryBtnClass}
+              className={ui.primaryBtn}
             >
               {findLoading ? "처리 중..." : "계정 찾기"}
             </button>
@@ -1057,7 +970,7 @@ function AuthPage() {
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className={secondaryLinkClass}
+              className={ui.secondaryLink}
             >
               <Icon.chevronLeft className="w-4 h-4" />
               로그인으로 돌아가기
@@ -1071,41 +984,41 @@ function AuthPage() {
             onSubmit={handleFindPasswordSubmit}
           >
             {findPasswordSuccessMessage && (
-              <div className="px-4 py-2 bg-green-500/10 text-green-700 text-sm rounded-lg flex items-center gap-2">
+              <div className={ui.success}>
                 <Icon.check className="w-4 h-4 shrink-0" />
                 <span>{findPasswordSuccessMessage}</span>
               </div>
             )}
 
             {findPasswordError && (
-              <div className="px-4 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg flex items-center gap-2">
+              <div className={ui.error}>
                 <Icon.alert className="w-4 h-4 shrink-0" />
                 <span>{findPasswordError}</span>
               </div>
             )}
 
             <div className="relative">
-              <Icon.user className={fieldIconClass} />
+              <Icon.user className={ui.fieldIcon} />
               <input
                 type="text"
                 name="username"
                 placeholder="아이디"
                 value={findPasswordData.username}
                 onChange={handleFindPasswordChange}
-                className={`${inputClass} pl-10`}
+                className={`${ui.input} pl-10`}
                 required
               />
             </div>
 
             <div className="relative">
-              <Icon.mail className={fieldIconClass} />
+              <Icon.mail className={ui.fieldIcon} />
               <input
                 type="email"
                 name="email"
                 placeholder="가입한 이메일 주소"
                 value={findPasswordData.email}
                 onChange={handleFindPasswordChange}
-                className={`${inputClass} pl-10`}
+                className={`${ui.input} pl-10`}
                 required
               />
             </div>
@@ -1113,7 +1026,7 @@ function AuthPage() {
             <button
               type="submit"
               disabled={findPasswordLoading}
-              className={primaryBtnClass}
+              className={ui.primaryBtn}
             >
               {findPasswordLoading ? "처리 중..." : "인증번호 받기"}
             </button>
@@ -1121,25 +1034,22 @@ function AuthPage() {
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className={secondaryLinkClass}
+              className={ui.secondaryLink}
             >
               <Icon.chevronLeft className="w-4 h-4" />
               로그인으로 돌아가기
             </button>
           </form>
         )}
-      </div>
+      </Card>
 
       <div className="relative z-10 text-center mt-8">
-        <Link
-          to="/"
-          className="text-sm text-white/70 hover:text-white inline-flex items-center gap-1"
-        >
+        <Link to="/" className={ui.backLink}>
           <Icon.chevronLeft className="w-4 h-4" />
           홈으로 돌아가기
         </Link>
       </div>
-    </div>
+    </ThemedPage>
   );
 }
 

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/icons";
 import AnimatedNumber from "../components/AnimatedNumber";
+import { ui, headingFontStyle } from "../components/theme";
 import { fetchTotalWorks } from "../api/workingApi";
 import { fetchHolidays } from "../api/holidayApi";
 
@@ -11,6 +12,7 @@ import { fetchHolidays } from "../api/holidayApi";
  * -----------------------------------------------------------------------
  * Page này render qua <Outlet /> của AppShell (layout route) nên KHÔNG
  * bọc AppShell nữa — chỉ trả về nội dung chính (+ modal) trong Fragment.
+ * AppShell đã có ThemeScope nên ở đây dùng thẳng var(--accent) và `ui.*`.
  *
  * 모든 근무지의 근무 기록을 월간 달력으로 보여준다.
  * - 상단 칩으로 근무지를 켜고 끄면 해당 근무지의 근무일만 달력에 표시
@@ -29,11 +31,33 @@ import { fetchHolidays } from "../api/holidayApi";
  * -----------------------------------------------------------------------
  */
 
+// Màu từng nơi làm — cùng thứ tự và cùng bảng màu với JobsPage:
+// cam (theme) → xanh lá → xanh dương → vàng.
 const ACCENTS = [
-  { border: "#D8CFB6", chip: "#EFE8D5", chipText: "#8B8471", bar: "#9A927C" },
-  { border: "#BFE0D6", chip: "#E7F0EC", chipText: "#4E7C6E", bar: "#6E9C8F" },
-  { border: "#EFD6A8", chip: "#FBF1DE", chipText: "#9A6B22", bar: "#D89B4A" },
-  { border: "#E9C1B2", chip: "#FBEAE3", chipText: "#A24A2C", bar: "#C1502E" },
+  {
+    border: "var(--accent)",
+    chip: "var(--accent-soft)",
+    chipText: "var(--accent)",
+    bar: "var(--accent)",
+  },
+  {
+    border: "#16a34a",
+    chip: "rgba(34, 197, 94, 0.12)",
+    chipText: "#15803d",
+    bar: "#16a34a",
+  },
+  {
+    border: "#3b82f6",
+    chip: "rgba(59, 130, 246, 0.12)",
+    chipText: "#1d4ed8",
+    bar: "#3b82f6",
+  },
+  {
+    border: "#d97706",
+    chip: "rgba(245, 158, 11, 0.15)",
+    chipText: "#b45309",
+    bar: "#d97706",
+  },
 ];
 
 const KRW = new Intl.NumberFormat("ko-KR");
@@ -41,6 +65,12 @@ const KRW = new Intl.NumberFormat("ko-KR");
 const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
 // Date.getDay() 기준 (일요일 = 0)
 const WEEK_DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+// Màu ngày trong lịch: Chủ nhật/lễ = đỏ, Thứ bảy = xanh dương
+const COLOR_SUNDAY = "#dc2626";
+const COLOR_SATURDAY = "#3b82f6";
+const COLOR_WEEKDAY_HEAD = "#4a4239";
+const COLOR_WEEKDAY_NUM = "#17110b";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -111,6 +141,13 @@ function crossesMidnight(startTime, endTime) {
   if (!startTime || !endTime) return false;
   return endTime < startTime;
 }
+
+// Khối không padding (lịch cần overflow-hidden để bo góc đẹp)
+const calendarPanelClass = `${ui.panel.replace("p-5", "p-0")} overflow-hidden`;
+
+// Nút tròn nhỏ ở header
+const roundBtnClass =
+  "border border-black/10 bg-white/70 text-[#4a4239] hover:bg-white transition-colors";
 
 export default function AllWorksPage() {
   const [yearMonth, setYearMonth] = useState(() => toYearMonth(new Date()));
@@ -300,17 +337,19 @@ export default function AllWorksPage() {
           <Link
             to="/jobs"
             aria-label="일자리로 돌아가기"
-            className="grid h-9 w-9 place-items-center rounded-full border border-[#E3DAC4] bg-white/70 text-[#3C4557] hover:bg-white"
+            className={`grid h-9 w-9 place-items-center rounded-full ${roundBtnClass}`}
           >
             <Icon.chevronLeft className="h-4 w-4" />
           </Link>
-          <h1 className="font-serif text-lg text-[#1F2A44]">전체보기</h1>
+          <h1 className="text-lg text-[#17110b]" style={headingFontStyle}>
+            전체보기
+          </h1>
           <button
             type="button"
             onClick={goToday}
-            className="flex items-center gap-1 rounded-full border border-[#E3DAC4] bg-white/70 px-3 py-1.5 text-xs font-medium text-[#3C4557] hover:bg-white"
+            className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ${roundBtnClass}`}
           >
-            <Icon.today className="h-3.5 w-3.5 text-[#D89B4A]" />
+            <Icon.today className={`h-3.5 w-3.5 ${ui.accentText}`} />
             오늘
           </button>
         </div>
@@ -346,7 +385,7 @@ export default function AllWorksPage() {
             );
           })}
           {!loading && jobs.length === 0 && !error && (
-            <span className="flex items-center gap-1.5 py-1.5 text-sm text-[#9A927C]">
+            <span className="flex items-center gap-1.5 py-1.5 text-sm text-[#9a9189]">
               <Icon.briefcase className="h-4 w-4" />
               등록된 근무지가 없습니다.
             </span>
@@ -360,56 +399,61 @@ export default function AllWorksPage() {
               type="button"
               onClick={goPrev}
               aria-label="이전 달"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#3C4557] hover:bg-white/70"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#4a4239] hover:bg-white/70 transition-colors"
             >
               <Icon.chevronLeft className="h-4 w-4" />
             </button>
-            <span className="font-serif text-2xl text-[#1F2A44]">
+            <span className="text-2xl text-[#17110b]" style={headingFontStyle}>
               {formatYearMonthLabel(yearMonth)}
             </span>
             <button
               type="button"
               onClick={goNext}
               aria-label="다음 달"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#3C4557] hover:bg-white/70"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#4a4239] hover:bg-white/70 transition-colors"
             >
               <Icon.chevronRight className="h-4 w-4" />
             </button>
           </div>
-          <div className="rounded-xl border border-[#E3DAC4] bg-white/70 px-3 py-2 text-right">
-            <p className="flex items-center justify-end gap-1 text-xs text-[#5C5136]">
-              <Icon.clock className="h-3 w-3 text-[#9A927C]" />
+          <div className="rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-right">
+            <p className="flex items-center justify-end gap-1 text-xs text-[#6b625a]">
+              <Icon.clock className="h-3 w-3 text-[#9a9189]" />
               <AnimatedNumber
                 value={summary.minutes}
                 format={formatHoursAnimated}
               />
             </p>
-            <p className="flex items-center justify-end gap-1 font-mono text-base font-bold text-[#1F2A44]">
-              <Icon.won className="h-4 w-4 text-[#D89B4A]" />
+            <p className="flex items-center justify-end gap-1 font-mono text-base font-bold text-[#17110b]">
+              <Icon.won className={`h-4 w-4 ${ui.accentText}`} />
               <AnimatedNumber value={summary.wage} format={formatWonAnimated} />
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="mt-3 flex items-start gap-2 rounded-2xl border border-[#E9C1B2] bg-[#FBEAE3] px-4 py-3 text-sm text-[#A24A2C]">
-            <Icon.alert className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className={`mt-3 ${ui.error}`}>
+            <Icon.alert className="h-4 w-4 shrink-0" />
             <span>{error.message ?? "불러오지 못했습니다"}</span>
           </div>
         )}
 
         {/* --- 달력 --- */}
         <div
-          className={`mt-3 overflow-hidden rounded-2xl border border-[#E3DAC4] bg-white/80 transition-opacity ${
+          className={`mt-3 ${calendarPanelClass} transition-opacity ${
             loading ? "opacity-60" : ""
           }`}
         >
-          <div className="grid grid-cols-7 border-b border-[#E3DAC4] py-2 text-center text-xs font-medium">
+          <div className="grid grid-cols-7 border-b border-black/10 py-2 text-center text-xs font-medium">
             {WEEKDAYS.map((w, i) => (
               <span
                 key={w}
                 style={{
-                  color: i === 5 ? "#4A8FD8" : i === 6 ? "#D2543A" : "#3C4557",
+                  color:
+                    i === 5
+                      ? COLOR_SATURDAY
+                      : i === 6
+                        ? COLOR_SUNDAY
+                        : COLOR_WEEKDAY_HEAD,
                 }}
               >
                 {w}
@@ -420,7 +464,7 @@ export default function AllWorksPage() {
           {weeks.map((week, r) => (
             <div
               key={r}
-              className="grid grid-cols-7 border-b border-[#EFE8D5] last:border-b-0"
+              className="grid grid-cols-7 border-b border-black/5 last:border-b-0"
             >
               {week.map((d) => {
                 const key = dateKey(d);
@@ -438,10 +482,10 @@ export default function AllWorksPage() {
                 // 공휴일/일요일 = 빨강, 토요일 = 파랑
                 const numColor =
                   isHoliday || dow === 0
-                    ? "#D2543A"
+                    ? COLOR_SUNDAY
                     : dow === 6
-                      ? "#4A8FD8"
-                      : "#1F2A44";
+                      ? COLOR_SATURDAY
+                      : COLOR_WEEKDAY_NUM;
 
                 return (
                   <button
@@ -451,7 +495,7 @@ export default function AllWorksPage() {
                     onClick={() => handleDayClick(key, items.length > 0)}
                     className={`flex min-h-[104px] flex-col items-stretch gap-0.5 rounded-lg border p-0.5 text-center ${
                       isSelected
-                        ? "border-[#D89B4A] bg-[#F3EFE4]"
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
                         : "border-transparent"
                     } ${inMonth ? "" : "opacity-40"}`}
                   >
@@ -462,7 +506,7 @@ export default function AllWorksPage() {
                       style={{
                         color: numColor,
                         border: isToday
-                          ? "1.5px solid #6E9C8F"
+                          ? "1.5px solid var(--accent)"
                           : "1.5px solid transparent",
                       }}
                     >
@@ -484,7 +528,7 @@ export default function AllWorksPage() {
                     ))}
 
                     {items.length > 0 && (
-                      <span className="mt-auto font-mono text-[9px] text-[#1F2A44]">
+                      <span className="mt-auto font-mono text-[9px] text-[#17110b]">
                         {KRW.format(dayWage)}
                       </span>
                     )}
@@ -496,10 +540,10 @@ export default function AllWorksPage() {
 
           {/* --- 공휴일 목록 (해당 달) --- */}
           {monthHolidays.length > 0 && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-[#E3DAC4] px-4 py-3 text-xs text-[#9A927C]">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-black/10 px-4 py-3 text-xs text-[#9a9189]">
               {monthHolidays.map((h) => (
                 <span key={h.date} className="flex items-center gap-1">
-                  <Icon.calendar className="h-3 w-3 text-[#C1502E]" />
+                  <Icon.calendar className="h-3 w-3 text-red-600" />
                   {Number(h.date.split("-")[2])}일 · {h.dateName}
                 </span>
               ))}
@@ -509,21 +553,21 @@ export default function AllWorksPage() {
 
         {/* --- 선택한 날짜 (WorkStartPage와 동일한 형식) --- */}
         {selectedDay && (
-          <div className="mt-4 rounded-2xl border border-[#E3DAC4] bg-white/80 p-5">
+          <div className={`mt-4 ${ui.panel}`}>
             <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center text-sm text-[#3C4557]">
-                <Icon.calendar className="mr-1.5 h-4 w-4 text-[#9A927C]" />
-                <span className="font-mono font-semibold text-[#1F2A44]">
+              <div className="flex flex-wrap items-center text-sm text-[#4a4239]">
+                <Icon.calendar className="mr-1.5 h-4 w-4 text-[#9a9189]" />
+                <span className="font-mono font-semibold text-[#17110b]">
                   {selected.month}월 {selected.day}일
                 </span>
                 &nbsp;({WEEK_DAYS[selected.dow]})
                 {selectedHolidayName && (
-                  <span className="ml-2 rounded-full bg-[#FBEAE3] px-2 py-0.5 text-xs font-medium text-[#A24A2C]">
+                  <span className="ml-2 rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-600">
                     {selectedHolidayName}
                   </span>
                 )}
                 {hasSelectedItems && (
-                  <span className="ml-2 flex items-center gap-1 font-medium text-[#5C5136]">
+                  <span className="ml-2 flex items-center gap-1 font-medium text-[#6b625a]">
                     <Icon.clock className="h-3.5 w-3.5" />
                     <AnimatedNumber
                       value={selectedSummary.minutes}
@@ -534,8 +578,8 @@ export default function AllWorksPage() {
               </div>
 
               {hasSelectedItems ? (
-                <span className="flex shrink-0 items-center gap-1 font-mono text-sm font-bold text-[#1F2A44]">
-                  <Icon.won className="h-4 w-4 text-[#D89B4A]" />
+                <span className="flex shrink-0 items-center gap-1 font-mono text-sm font-bold text-[#17110b]">
+                  <Icon.won className={`h-4 w-4 ${ui.accentText}`} />
                   <AnimatedNumber
                     value={selectedSummary.wage}
                     format={formatWonAnimated}
@@ -545,7 +589,7 @@ export default function AllWorksPage() {
                 <button
                   type="button"
                   onClick={() => setPickerDay(selectedDay)}
-                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
                 >
                   <Icon.play className="h-3 w-3" />
                   근무 시간 입력
@@ -554,7 +598,7 @@ export default function AllWorksPage() {
             </div>
 
             {!hasSelectedItems && (
-              <p className="mt-3 flex items-center gap-1.5 text-sm text-[#9A927C]">
+              <p className="mt-3 flex items-center gap-1.5 text-sm text-[#9a9189]">
                 <Icon.inbox className="h-4 w-4" />
                 근무 기록이 없습니다.
               </p>
@@ -572,7 +616,7 @@ export default function AllWorksPage() {
                   return (
                     <div
                       key={rec.id}
-                      className="rounded-xl border border-[#E3DAC4] bg-white px-4 py-3"
+                      className="rounded-xl border border-black/10 bg-white px-4 py-3"
                     >
                       {/* 근무지 */}
                       <Link
@@ -589,14 +633,14 @@ export default function AllWorksPage() {
                       </Link>
 
                       {/* 출퇴근 시각 */}
-                      <p className="flex items-center gap-1.5 text-sm text-[#3C4557]">
-                        <Icon.clock className="h-3.5 w-3.5 text-[#9A927C]" />
+                      <p className="flex items-center gap-1.5 text-sm text-[#4a4239]">
+                        <Icon.clock className="h-3.5 w-3.5 text-[#9a9189]" />
                         {formatTimeKorean(rec.startTime)} ~ {nextDay && "익일 "}
                         {formatTimeKorean(rec.endTime)}
                       </p>
 
                       {/* 근무 / 휴게 / 연장 / 야간 */}
-                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9A927C]">
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9a9189]">
                         <span className="flex items-center gap-1">
                           <Icon.briefcase className="h-3 w-3" />
                           근무 {minutesToLabel(workMinutes)}
@@ -624,14 +668,14 @@ export default function AllWorksPage() {
                       </div>
 
                       {rec.note && (
-                        <p className="mt-1 flex items-start gap-1 text-xs text-[#9A927C]">
+                        <p className="mt-1 flex items-start gap-1 text-xs text-[#9a9189]">
                           <Icon.edit className="mt-0.5 h-3 w-3 shrink-0" />
                           <span>{rec.note}</span>
                         </p>
                       )}
 
-                      <p className="mt-1.5 flex items-center gap-1 font-mono text-sm font-semibold text-[#1F2A44]">
-                        <Icon.won className="h-3.5 w-3.5 text-[#D89B4A]" />
+                      <p className="mt-1.5 flex items-center gap-1 font-mono text-sm font-semibold text-[#17110b]">
+                        <Icon.won className={`h-3.5 w-3.5 ${ui.accentText}`} />
                         {KRW.format(Number(rec.wage) || 0)}원
                       </p>
                     </div>
@@ -646,33 +690,38 @@ export default function AllWorksPage() {
       {/* --- 근무지 선택 모달 (근무 기록이 없는 날짜) --- */}
       {pickerDay && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#17110b]/40 p-4"
           onClick={() => setPickerDay(null)}
           role="dialog"
           aria-modal="true"
           aria-label="근무지 선택"
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-sm rounded-2xl border border-black/5 bg-[#faf7f2] p-6 shadow-[0_16px_40px_-20px_rgba(0,0,0,0.5)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="flex items-center gap-2 font-serif text-lg text-[#1F2A44]">
-              <Icon.clock className="h-5 w-5 text-[#D89B4A]" />
+            <h2
+              className="flex items-center gap-2 text-lg text-[#17110b]"
+              style={headingFontStyle}
+            >
+              <Icon.clock className={`h-5 w-5 ${ui.accentText}`} />
               근무 시간 입력
             </h2>
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-[#5C5136]">
-              <Icon.calendar className="h-4 w-4 text-[#9A927C]" />
-              <span className="font-mono font-semibold text-[#1F2A44]">
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-[#6b625a]">
+              <Icon.calendar className="h-4 w-4 text-[#9a9189]" />
+              <span className="font-mono font-semibold text-[#17110b]">
                 {picker.month}월 {picker.day}일
               </span>
               ({WEEK_DAYS[picker.dow]})
             </p>
-            <p className="mt-3 text-xs text-[#9A927C]">
+            <p className="mt-3 text-xs text-[#9a9189]">
               근무지를 선택하면 근무 시간을 입력할 수 있어요.
             </p>
 
             {jobs.length === 0 ? (
-              <p className="mt-3 flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#E3DAC4] px-4 py-6 text-center text-sm text-[#9A927C]">
+              <p
+                className={`mt-3 flex flex-col items-center gap-2 ${ui.emptyBox}`}
+              >
                 <Icon.briefcase className="h-6 w-6" />
                 등록된 근무지가 없습니다.
               </p>
@@ -682,7 +731,7 @@ export default function AllWorksPage() {
                   <li key={j.id}>
                     <Link
                       to={`/jobs/${j.id}/start?date=${pickerDay}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-[#1F2A44] hover:bg-[#F7F3E8]"
+                      className="flex items-center justify-between gap-3 rounded-xl border bg-white/70 px-4 py-3 text-sm font-medium text-[#17110b] hover:bg-[var(--accent-soft)] transition-colors"
                       style={{ borderColor: j.accent.border }}
                     >
                       <span className="flex min-w-0 items-center gap-2">
@@ -692,7 +741,7 @@ export default function AllWorksPage() {
                         />
                         <span className="truncate">{j.name}</span>
                       </span>
-                      <Icon.chevronRight className="h-4 w-4 shrink-0 text-[#9A927C]" />
+                      <Icon.chevronRight className="h-4 w-4 shrink-0 text-[#9a9189]" />
                     </Link>
                   </li>
                 ))}
@@ -703,7 +752,7 @@ export default function AllWorksPage() {
               <button
                 type="button"
                 onClick={() => setPickerDay(null)}
-                className="flex items-center gap-1.5 rounded-xl border border-[#E3DAC4] px-4 py-2 text-sm text-[#3C4557] hover:bg-[#F7F3E8]"
+                className="flex items-center gap-1.5 rounded-xl border border-black/10 px-4 py-2 text-sm text-[#4a4239] hover:bg-black/5 transition-colors"
               >
                 <Icon.close className="h-3.5 w-3.5" />
                 취소
