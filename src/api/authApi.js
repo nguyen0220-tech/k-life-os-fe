@@ -99,6 +99,7 @@ export async function logout() {
   } finally {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("username");
+    localStorage.removeItem("fullName");
   }
 }
 

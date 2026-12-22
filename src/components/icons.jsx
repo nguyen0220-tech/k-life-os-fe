@@ -25,6 +25,20 @@ export const Icon = {
       />
     </svg>
   ),
+  // dùng cho mục "소개" (trang intro)
+  info: (p) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      {...p}
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5" strokeLinecap="round" />
+      <circle cx="12" cy="7.9" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  ),
   book: (p) => (
     <svg
       viewBox="0 0 24 24"

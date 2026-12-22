@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { logout } from "../api/authApi";
 import { Icon } from "../components/icons";
 import { BrandLogo, BrandWordmark } from "../components/Brand";
-
+import { useTheme } from "../components/theme";
 // Cùng bảng màu với AuthPage (theme cam)
 const THEME = {
   accent: "#c9683a",
@@ -21,16 +21,18 @@ const gradientTextStyle = {
 };
 
 function IntroPage() {
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [username, setUsername] = useState("");
 
   useEffect(() => {
     const token = localStorage.getItem("accessToken");
-    const savedUsername = localStorage.getItem("username");
-    if (token && savedUsername) {
+    const savedName =
+      localStorage.getItem("fullName") || localStorage.getItem("username");
+    if (token && savedName) {
       setIsLoggedIn(true);
-      setUsername(savedUsername);
+      setUsername(savedName);
     }
   }, []);
 
@@ -51,7 +53,7 @@ function IntroPage() {
   return (
     <div
       className="min-h-screen bg-[#faf7f2] text-[#2a2118]"
-      style={{ "--accent": THEME.accent, "--accent-soft": THEME.soft }}
+      style={{ "--accent": theme.accent, "--accent-soft": theme.soft }}
     >
       {/* Header */}
       <header className="flex items-center justify-between px-8 py-4 bg-[#faf7f2]/90 backdrop-blur border-b border-black/5 sticky top-0 z-10">

@@ -999,7 +999,7 @@ export default function WorkStartPage() {
                         ? "이 날짜의 기존 근무를 덮어씁니다"
                         : "복사한 근무를 이 날짜에 붙여넣습니다"
                     }
-                    className="flex items-center gap-1.5 rounded-xl border border-[#4E7C6E] bg-[#E7F0EC] px-3 py-2 text-xs font-semibold text-[#4E7C6E] hover:opacity-90 disabled:opacity-50"
+                    className="flex items-center gap-1.5 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:opacity-90 disabled:opacity-50"
                   >
                     <Icon.paste className="h-3.5 w-3.5" />
                     {isPasting
@@ -1022,7 +1022,7 @@ export default function WorkStartPage() {
                   !showForm && (
                     <button
                       onClick={startCreate}
-                      className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                      className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
                     >
                       <Icon.play className="h-3 w-3" />
                       근무 시간 입력
@@ -1142,7 +1142,7 @@ export default function WorkStartPage() {
                           className={[
                             "flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50",
                             isCopied
-                              ? "bg-[#E7F0EC] text-[#4E7C6E]"
+                              ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                               : "text-[#5C5136] hover:bg-[#F3E4C4]",
                           ].join(" ")}
                         >
@@ -1323,7 +1323,7 @@ export default function WorkStartPage() {
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className="flex items-center gap-1.5 rounded-xl bg-[#C1502E] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                    className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
                   >
                     {!isSaving &&
                       (isEditing ? (

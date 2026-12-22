@@ -8,8 +8,12 @@ import WeeklyWorkHoursCard, {
   formatDuration,
 } from "../components/WeeklyWorkHoursCard";
 import ExpiryMeter from "../components/ExpiryMeter";
-import { ThemeScope, ui, headingFontStyle } from "../components/theme";
-
+import {
+  ThemeScope,
+  useTheme,
+  ui,
+  headingFontStyle,
+} from "../components/theme";
 /**
  * Page này được render qua <Outlet /> của AppShell (layout route), nên
  * KHÔNG tự bọc AppShell. Navbar + sidebar trái (학생증 + menu) do AppShell lo.
@@ -423,6 +427,7 @@ function TodoCard({ alerts, isLoading }) {
 // =========================================================================
 
 export default function HomePage() {
+  const { themeKey } = useTheme();
   const [dashboardData, setDashboardData] = useState(null);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [dashboardError, setDashboardError] = useState(null);
@@ -543,7 +548,7 @@ export default function HomePage() {
   }
 
   return (
-    <ThemeScope>
+    <ThemeScope themeKey={themeKey}>
       {/* ============ CENTER: 이번 주 + 지금 해야 할 일 ============ */}
       <main className="min-w-0 flex-1 space-y-5">
         {dashboardError && <div className={ui.error}>{dashboardError}</div>}

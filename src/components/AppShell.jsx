@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "./icons";
 import { BrandLogo, BrandWordmark } from "./Brand";
 import StudentCard from "./StudentCard";
-import { ThemeScope, ui } from "./theme";
+import { ThemeScope, useTheme, ui } from "./theme";
 import { fetchNavbarProfile, uploadAvatar } from "../api/profileApi";
 import { logout } from "../api/authApi";
 
@@ -18,13 +18,13 @@ export const MENU_ITEMS = [
     icon: Icon.calendar,
     href: "/timetable",
   },
-  { key: "community", label: "커뮤니티", icon: Icon.users, note: "기능 5" },
   {
     key: "analytics",
     label: "분석",
     icon: Icon.analytics,
     href: "/analytics",
   },
+  { key: "intro", label: "서비스 소개", icon: Icon.info, href: "/" },
 ];
 
 const LANGUAGE_VISAS = new Set(["D_4_1", "D_4_2"]);
@@ -66,6 +66,7 @@ const navPanelClass = ui.panel.replace("p-5", "p-3");
  * -----------------------------------------------------------------------
  */
 export default function AppShell() {
+  const { themeKey } = useTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -217,7 +218,7 @@ export default function AppShell() {
   }
 
   return (
-    <ThemeScope>
+    <ThemeScope themeKey={themeKey}>
       <div
         className="min-h-screen font-sans text-[#2a2118]"
         style={{ backgroundColor: PAGE_BG }}

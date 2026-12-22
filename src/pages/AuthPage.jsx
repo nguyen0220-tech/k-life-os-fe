@@ -153,13 +153,14 @@ function AuthPage() {
     formData.visa === "D_4_1" || formData.visa === "OTHER";
 
   // Lưu token + điều hướng theo role. Dùng chung cho đăng nhập thường và Google.
-  const completeLogin = (accessToken, username) => {
+  const completeLogin = (accessToken, fullName) => {
     localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("username", username);
 
-    // accessToken 안에 role이 들어있으므로 여기서 바로 디코딩해서 사용
+    // accessToken 안에 role, username이 들어있으므로 여기서 바로 디코딩해서 사용
     const payload = decodeJwtPayload(accessToken);
     const role = payload?.role;
+    localStorage.setItem("username", payload?.username ?? "");
+    localStorage.setItem("fullName", fullName ?? "");
 
     if (role) {
       localStorage.setItem("role", role);
@@ -182,7 +183,7 @@ function AuthPage() {
       if (!res || typeof res !== "object") return;
 
       if (res.success && res.data?.accessToken) {
-        completeLogin(res.data.accessToken, res.data.username);
+        completeLogin(res.data.accessToken, res.data.fullName);
       } else {
         setError(res.message || "구글 로그인에 실패했습니다.");
       }
@@ -324,8 +325,8 @@ function AuthPage() {
     try {
       if (mode === "login") {
         const result = await login(formData.username, formData.password);
-        const { accessToken, username } = result.data;
-        completeLogin(accessToken, username);
+        const { accessToken, fullName } = result.data;
+        completeLogin(accessToken, fullName);
       } else {
         const result = await register({
           username: formData.username,
