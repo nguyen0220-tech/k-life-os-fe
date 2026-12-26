@@ -1,5 +1,6 @@
 // pages/ProfileSettingPage.jsx — cài đặt hồ sơ (bên trong AppShell).
 // KHÔNG hiển thị password, email, phone, role, isBlocked, enabled, createdAt.
+// oauth2Linked = true -> ẩn nút đổi mật khẩu, hiện huy hiệu tài khoản liên kết.
 import React, { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
@@ -15,6 +16,7 @@ import {
   ui,
   headingFontStyle,
 } from "../components/theme";
+import { Icon as SharedIcon } from "../components/icons";
 
 const VISA_LABELS = {
   D_4_1: "D-4-1 · 한국어연수",
@@ -291,6 +293,16 @@ function Options({ labels }) {
   ));
 }
 
+// Huy hiệu tài khoản liên kết OAuth2 (thay cho nút đổi mật khẩu)
+function LinkedAccountBadge() {
+  return (
+    <span className="flex items-center gap-1.5 rounded-full border border-black/10 bg-[#faf7f2] px-3 py-1.5 text-xs font-medium text-[#4a4239]">
+      <SharedIcon.google className="h-3.5 w-3.5" aria-hidden="true" />
+      Google 계정 연동됨
+    </span>
+  );
+}
+
 export default function ProfileSettingPage() {
   const { themeKey } = useTheme(); // mặc định: cam
   const outletContext = useOutletContext();
@@ -514,15 +526,22 @@ export default function ProfileSettingPage() {
             <div className={`${ui.success} mb-5`}>{passwordSuccess}</div>
           )}
 
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={openPasswordModal}
-              className={`${ui.smallOutlineBtn} flex items-center gap-1.5 bg-[#faf7f2]`}
-            >
-              <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
-            </button>
-          </div>
+          {/* Chỉ hiện sau khi tải xong để nút không nháy rồi biến mất */}
+          {profile && (
+            <div className="flex justify-end">
+              {profile.oauth2Linked ? (
+                <LinkedAccountBadge />
+              ) : (
+                <button
+                  type="button"
+                  onClick={openPasswordModal}
+                  className={`${ui.smallOutlineBtn} flex items-center gap-1.5 bg-[#faf7f2]`}
+                >
+                  <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
+                </button>
+              )}
+            </div>
+          )}
 
           {/* 기본 정보 */}
           <div className={`${ui.panel} mt-2`}>

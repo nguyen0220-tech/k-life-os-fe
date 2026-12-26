@@ -23,6 +23,8 @@ export const PROFILE_SETTING_QUERY = gql`
       gpa
       academicYear
       certifiedUniversity
+
+      oauth2Linked
     }
   }
 `;

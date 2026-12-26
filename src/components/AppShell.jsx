@@ -255,14 +255,6 @@ export default function AppShell() {
               <BrandWordmark />
             </Link>
 
-            <div className="mx-auto hidden max-w-md flex-1 items-center gap-2 rounded-full border border-black/10 bg-white/70 px-4 py-2 transition-colors focus-within:border-[var(--accent)] focus-within:bg-white md:flex">
-              <Icon.search className="h-4 w-4 text-[#9a9189]" />
-              <input
-                placeholder="강좌, 알림, 자료 검색..."
-                className="w-full bg-transparent text-sm outline-none placeholder:text-[#9a9189]"
-              />
-            </div>
-
             <div className="ml-auto flex items-center gap-3">
               <button
                 type="button"
