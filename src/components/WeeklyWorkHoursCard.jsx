@@ -233,7 +233,12 @@ export default function WeeklyWorkHoursCard({ summary, isLoading }) {
   return (
     <div className={ui.panel}>
       <div className="mb-4 flex items-center justify-between">
-        <h4 className={ui.panelSubTitle}>이번 주 근무 시간</h4>
+        <h4 className={ui.panelSubTitle}>
+          이번 주 근무 시간
+          <span className="ml-1 text-[11px] font-normal normal-case text-[#9a9189]">
+            (주말 제외)
+          </span>
+        </h4>{" "}
         {!isLoading && !isMissingInfo && (
           <span
             className="rounded-full px-2.5 py-0.5 text-[10px] font-medium"

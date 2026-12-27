@@ -504,8 +504,9 @@ export default function ProfileSettingPage() {
   return (
     <ThemeScope themeKey={themeKey}>
       <main className="min-w-0 flex-1 pb-10">
-        <div className="mx-auto max-w-[720px]">
-          <div className="mb-5 flex items-center gap-3">
+        <div className="mx-auto max-w-[960px]">
+          {/* Tiêu đề + nút đổi mật khẩu */}
+          <div className="mb-5 flex flex-wrap items-center gap-3">
             <Link
               to="/home"
               aria-label="홈으로 돌아가기"
@@ -519,6 +520,21 @@ export default function ProfileSettingPage() {
             >
               프로필 설정
             </h1>
+            {profile && (
+              <div className="ml-auto">
+                {profile.oauth2Linked ? (
+                  <LinkedAccountBadge />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openPasswordModal}
+                    className={`${ui.smallOutlineBtn} flex items-center gap-1.5 bg-[#faf7f2]`}
+                  >
+                    <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {loadError && <div className={`${ui.error} mb-5`}>{loadError}</div>}
@@ -526,25 +542,8 @@ export default function ProfileSettingPage() {
             <div className={`${ui.success} mb-5`}>{passwordSuccess}</div>
           )}
 
-          {/* Chỉ hiện sau khi tải xong để nút không nháy rồi biến mất */}
-          {profile && (
-            <div className="flex justify-end">
-              {profile.oauth2Linked ? (
-                <LinkedAccountBadge />
-              ) : (
-                <button
-                  type="button"
-                  onClick={openPasswordModal}
-                  className={`${ui.smallOutlineBtn} flex items-center gap-1.5 bg-[#faf7f2]`}
-                >
-                  <Icon.lock className="h-3.5 w-3.5" /> 비밀번호 변경
-                </button>
-              )}
-            </div>
-          )}
-
           {/* 기본 정보 */}
-          <div className={`${ui.panel} mt-2`}>
+          <div className={ui.panel}>
             <SectionHead
               title="기본 정보"
               editing={editingInfo}
@@ -582,171 +581,183 @@ export default function ProfileSettingPage() {
             )}
           </div>
 
-          {/* 비자 정보 */}
-          <div className={`${ui.panel} mt-4`}>
-            <SectionHead
-              icon={Icon.visa}
-              title="비자 정보"
-              editing={editingVisa}
-              saving={visaSaving}
-              onEdit={startEditVisa}
-              onSave={saveVisa}
-              onCancel={() => setEditingVisa(false)}
-            />
-            {visaError && (
-              <p className="mb-2 text-xs text-red-600">{visaError}</p>
-            )}
-            {editingVisa ? (
-              <div className="space-y-3">
-                <select
-                  value={visaForm.visa}
-                  onChange={(e) =>
-                    setVisaForm((f) => ({ ...f, visa: e.target.value }))
-                  }
-                  className={fieldClass}
-                >
-                  <option value="">비자 종류 선택</option>
-                  <Options labels={VISA_LABELS} />
-                </select>
-                <input
-                  type="date"
-                  value={visaForm.visaExpire ?? ""}
-                  onChange={(e) =>
-                    setVisaForm((f) => ({ ...f, visaExpire: e.target.value }))
-                  }
-                  className={fieldClass}
-                />
-              </div>
-            ) : (
-              <>
-                <p className="text-base font-semibold text-[#17110b]">
-                  {isLoading
-                    ? "불러오는 중..."
-                    : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
-                </p>
-                <ExpireBox label="비자 만료일" date={user.visaExpire ?? "—"} />
-                <Dday days={visaDday} />
-              </>
-            )}
-          </div>
-
-          {/* 학업 정보 */}
-          <div className={`${ui.panel} mt-4`}>
-            <SectionHead
-              icon={Icon.chart}
-              title="학업 정보"
-              editing={editingStudy}
-              saving={studySaving}
-              onEdit={startEditStudy}
-              onSave={saveStudy}
-              onCancel={() => setEditingStudy(false)}
-            />
-            {studyError && (
-              <p className="mb-2 text-xs text-red-600">{studyError}</p>
-            )}
-            {editingStudy ? (
-              <div className="space-y-3">
-                <select
-                  value={studyForm.topikLevel}
-                  onChange={(e) => handleStudyTopikLevelChange(e.target.value)}
-                  className={fieldClass}
-                >
-                  <option value="">TOPIK 등급 선택</option>
-                  <Options labels={TOPIK_LABELS} />
-                </select>
-                <input
-                  type="date"
-                  value={studyForm.topikExpire ?? ""}
-                  onChange={(e) =>
-                    setStudyForm((f) => ({ ...f, topikExpire: e.target.value }))
-                  }
-                  disabled={isTopikUnknown}
-                  className={`${fieldClass} ${isTopikUnknown ? "cursor-not-allowed opacity-50" : ""}`}
-                />
-                {isTopikUnknown && (
-                  <p className={ui.hint}>
-                    TOPIK 등급이 없음인 경우 만료일을 입력할 수 없습니다
-                  </p>
-                )}
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="4.5"
-                  placeholder="GPA"
-                  value={studyForm.gpa}
-                  onChange={(e) =>
-                    setStudyForm((f) => ({ ...f, gpa: e.target.value }))
-                  }
-                  className={fieldClass}
-                />
-                <select
-                  value={studyForm.academicYear}
-                  onChange={(e) =>
-                    setStudyForm((f) => ({
-                      ...f,
-                      academicYear: e.target.value,
-                    }))
-                  }
-                  className={fieldClass}
-                >
-                  <option value="">학년 선택</option>
-                  <Options labels={ACADEMIC_YEAR_LABELS} />
-                </select>
-                <label className="flex items-center gap-2 px-1 text-sm text-[#4a4239]">
+          <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
+            {/* 비자 정보 */}
+            <div className={ui.panel}>
+              <SectionHead
+                icon={Icon.visa}
+                title="비자 정보"
+                editing={editingVisa}
+                saving={visaSaving}
+                onEdit={startEditVisa}
+                onSave={saveVisa}
+                onCancel={() => setEditingVisa(false)}
+              />
+              {visaError && (
+                <p className="mb-2 text-xs text-red-600">{visaError}</p>
+              )}
+              {editingVisa ? (
+                <div className="space-y-3">
+                  <select
+                    value={visaForm.visa}
+                    onChange={(e) =>
+                      setVisaForm((f) => ({ ...f, visa: e.target.value }))
+                    }
+                    className={fieldClass}
+                  >
+                    <option value="">비자 종류 선택</option>
+                    <Options labels={VISA_LABELS} />
+                  </select>
                   <input
-                    type="checkbox"
-                    checked={studyForm.certifiedUniversity}
+                    type="date"
+                    value={visaForm.visaExpire ?? ""}
+                    onChange={(e) =>
+                      setVisaForm((f) => ({ ...f, visaExpire: e.target.value }))
+                    }
+                    className={fieldClass}
+                  />
+                </div>
+              ) : (
+                <>
+                  <p className="text-base font-semibold text-[#17110b]">
+                    {isLoading
+                      ? "불러오는 중..."
+                      : (VISA_LABELS[user.visa] ?? user.visa ?? "데이터 없음")}
+                  </p>
+                  <ExpireBox
+                    label="비자 만료일"
+                    date={user.visaExpire ?? "—"}
+                  />
+                  <Dday days={visaDday} />
+                </>
+              )}
+            </div>
+
+            {/* 학업 정보 */}
+            <div className={ui.panel}>
+              <SectionHead
+                icon={Icon.chart}
+                title="학업 정보"
+                editing={editingStudy}
+                saving={studySaving}
+                onEdit={startEditStudy}
+                onSave={saveStudy}
+                onCancel={() => setEditingStudy(false)}
+              />
+              {studyError && (
+                <p className="mb-2 text-xs text-red-600">{studyError}</p>
+              )}
+              {editingStudy ? (
+                <div className="space-y-3">
+                  <select
+                    value={studyForm.topikLevel}
+                    onChange={(e) =>
+                      handleStudyTopikLevelChange(e.target.value)
+                    }
+                    className={fieldClass}
+                  >
+                    <option value="">TOPIK 등급 선택</option>
+                    <Options labels={TOPIK_LABELS} />
+                  </select>
+                  <input
+                    type="date"
+                    value={studyForm.topikExpire ?? ""}
                     onChange={(e) =>
                       setStudyForm((f) => ({
                         ...f,
-                        certifiedUniversity: e.target.checked,
+                        topikExpire: e.target.value,
                       }))
                     }
-                    className={ui.checkbox}
+                    disabled={isTopikUnknown}
+                    className={`${fieldClass} ${isTopikUnknown ? "cursor-not-allowed opacity-50" : ""}`}
                   />
-                  재학 중인 대학이 인증된 대학입니다
-                </label>
-              </div>
-            ) : (
-              <>
-                <div className={row}>
-                  <span className={label}>TOPIK 등급</span>
-                  <span className={value}>
-                    {TOPIK_LABELS[user.topikLevel] ?? user.topikLevel ?? "없음"}
-                  </span>
-                </div>
-                {user.topikExpire && (
-                  <ExpireBox label="자격 만료일" date={user.topikExpire} />
-                )}
-                <Dday days={topikDday} />
-                <div className={divided}>
-                  <span className={label}>평점 (GPA)</span>
-                  <span
-                    style={headingFontStyle}
-                    className="text-2xl text-[#17110b]"
+                  {isTopikUnknown && (
+                    <p className={ui.hint}>
+                      TOPIK 등급이 없음인 경우 만료일을 입력할 수 없습니다
+                    </p>
+                  )}
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="4.5"
+                    placeholder="GPA"
+                    value={studyForm.gpa}
+                    onChange={(e) =>
+                      setStudyForm((f) => ({ ...f, gpa: e.target.value }))
+                    }
+                    className={fieldClass}
+                  />
+                  <select
+                    value={studyForm.academicYear}
+                    onChange={(e) =>
+                      setStudyForm((f) => ({
+                        ...f,
+                        academicYear: e.target.value,
+                      }))
+                    }
+                    className={fieldClass}
                   >
-                    {user.gpa?.toFixed(2) ?? "—"}
-                  </span>
+                    <option value="">학년 선택</option>
+                    <Options labels={ACADEMIC_YEAR_LABELS} />
+                  </select>
+                  <label className="flex items-center gap-2 px-1 text-sm text-[#4a4239]">
+                    <input
+                      type="checkbox"
+                      checked={studyForm.certifiedUniversity}
+                      onChange={(e) =>
+                        setStudyForm((f) => ({
+                          ...f,
+                          certifiedUniversity: e.target.checked,
+                        }))
+                      }
+                      className={ui.checkbox}
+                    />
+                    재학 중인 대학이 인증된 대학입니다
+                  </label>
                 </div>
-                <div className={divided}>
-                  <span className={label}>학년</span>
-                  <span className={value}>
-                    {ACADEMIC_YEAR_LABELS[user.academicYear] ??
-                      user.academicYear ??
-                      "없음"}
-                  </span>
-                </div>
-                <div className={`mt-3 ${row}`}>
-                  <span className={label}>대학 인증 여부</span>
-                  <span
-                    className={`text-xs font-medium ${user.certifiedUniversity ? "text-[var(--accent)]" : "text-[#7a7168]"}`}
-                  >
-                    {user.certifiedUniversity ? "인증됨" : "미인증"}
-                  </span>
-                </div>
-              </>
-            )}
+              ) : (
+                <>
+                  <div className={row}>
+                    <span className={label}>TOPIK 등급</span>
+                    <span className={value}>
+                      {TOPIK_LABELS[user.topikLevel] ??
+                        user.topikLevel ??
+                        "없음"}
+                    </span>
+                  </div>
+                  {user.topikExpire && (
+                    <ExpireBox label="자격 만료일" date={user.topikExpire} />
+                  )}
+                  <Dday days={topikDday} />
+                  <div className={divided}>
+                    <span className={label}>평점 (GPA)</span>
+                    <span
+                      style={headingFontStyle}
+                      className="text-2xl text-[#17110b]"
+                    >
+                      {user.gpa?.toFixed(2) ?? "—"}
+                    </span>
+                  </div>
+                  <div className={divided}>
+                    <span className={label}>학년</span>
+                    <span className={value}>
+                      {ACADEMIC_YEAR_LABELS[user.academicYear] ??
+                        user.academicYear ??
+                        "없음"}
+                    </span>
+                  </div>
+                  <div className={`mt-3 ${row}`}>
+                    <span className={label}>대학 인증 여부</span>
+                    <span
+                      className={`text-xs font-medium ${user.certifiedUniversity ? "text-[var(--accent)]" : "text-[#7a7168]"}`}
+                    >
+                      {user.certifiedUniversity ? "인증됨" : "미인증"}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </main>

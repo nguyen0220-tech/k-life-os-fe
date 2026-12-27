@@ -1,8 +1,12 @@
 // src/pages/HomePage.jsx
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { fetchMyDashboard } from "../api/dashboardApi";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from "react-router-dom";
 import { Icon } from "../components/icons";
 import WeeklyWorkHoursCard, {
   formatDuration,
@@ -369,7 +373,7 @@ function TodoCard({ alerts, isLoading }) {
   const hiddenCount = sorted.length - visible.length;
 
   return (
-    <section className={ui.panel}>
+    <section id="todo" className={`${ui.panel} scroll-mt-20`}>
       <h3 className={`mb-3 ${ui.panelTitle}`}>지금 해야 할 일</h3>
 
       {isLoading ? (
@@ -428,32 +432,25 @@ function TodoCard({ alerts, isLoading }) {
 
 export default function HomePage() {
   const { themeKey } = useTheme();
-  const [dashboardData, setDashboardData] = useState(null);
-  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
-  const [dashboardError, setDashboardError] = useState(null);
+
+  const {
+    dashboard: dashboardData,
+    isLoadingDashboard,
+    dashboardError,
+  } = useOutletContext();
+
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    let cancelled = false;
+    if (location.state?.scrollTo !== "todo" || isLoadingDashboard) return;
 
-    setIsLoadingDashboard(true);
-    setDashboardError(null);
+    document
+      .getElementById("todo")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-    fetchMyDashboard()
-      .then((data) => {
-        if (!cancelled) setDashboardData(data);
-      })
-      .catch((err) => {
-        if (!cancelled)
-          setDashboardError(err.message ?? "정보를 불러오지 못했습니다");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingDashboard(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location, isLoadingDashboard, navigate]);
 
   const dashboard = dashboardData ?? {};
   const week = dashboard.week ?? null;

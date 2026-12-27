@@ -6,6 +6,7 @@ import { BrandLogo, BrandWordmark } from "./Brand";
 import StudentCard from "./StudentCard";
 import { ThemeScope, useTheme, ui } from "./theme";
 import { fetchNavbarProfile, uploadAvatar } from "../api/profileApi";
+import { fetchMyDashboard } from "../api/dashboardApi";
 import { logout } from "../api/authApi";
 
 // href có -> link điều hướng thật; không có href -> nút placeholder (기능 chưa làm)
@@ -18,12 +19,7 @@ export const MENU_ITEMS = [
     icon: Icon.calendar,
     href: "/timetable",
   },
-  {
-    key: "analytics",
-    label: "분석",
-    icon: Icon.analytics,
-    href: "/analytics",
-  },
+  { key: "analytics", label: "분석", icon: Icon.analytics, href: "/analytics" },
   { key: "intro", label: "서비스 소개", icon: Icon.info, href: "/" },
 ];
 
@@ -36,34 +32,11 @@ const PAGE_BG = "#f1ebe1";
 const navPanelClass = ui.panel.replace("p-5", "p-3");
 
 /**
- * AppShell (LAYOUT ROUTE)
- * -----------------------------------------------------------------------
- * Dùng trong App.jsx:
- *   <Route element={<AppShell />}>
- *     <Route path="/home" element={<HomePage />} />
- *     ...
- *   </Route>
- *
- * Shell gồm: Navbar (trên) + Sidebar trái (thẻ avatar 학생증 + menu) + <Outlet />.
- * Mỗi page chỉ render phần nội dung của mình (thường là <main className="min-w-0 flex-1">),
- * KHÔNG import / bọc AppShell nữa.
- *
- * Theme: toàn bộ shell nằm trong <ThemeScope> (màu nhấn mặc định: cam), nên
- * mọi page con dùng được var(--accent) và các class `ui.*` mà không cần
- * tự bọc ThemeScope.
- *
- * - `active` được suy ra tự động từ URL (/jobs/all, /jobs/new... đều sáng "일자리").
- * - Upload avatar: bấm vào ảnh ở thẻ 학생증 (StudentCard) để chọn ảnh -> uploadAvatar().
- *   Avatar ở navbar và thẻ cập nhật ngay vì dùng chung state `profile`.
- * - Profile chỉ fetch 1 lần khi shell mount; page con có thể gọi
- *   `const { refreshProfile } = useOutletContext();` để fetch lại (vd sau khi đổi avatar).
- * - Nút đăng xuất nằm cạnh tên hiển thị ở navbar -> logout() rồi chuyển về /login.
- *
- * RESPONSIVE:
- *   - >= lg (1024px): sidebar cố định (sticky bên trái).
- *   - < lg: sidebar ẩn, thay bằng nút hamburger mở drawer trượt từ trái.
- *     Chuyển route hoặc bấm backdrop sẽ tự đóng drawer.
- * -----------------------------------------------------------------------
+ * AppShell (LAYOUT ROUTE): Navbar + Sidebar trái (학생증 + menu) + <Outlet />.
+ * Page con lấy dữ liệu qua useOutletContext():
+ *   { refreshProfile, dashboard, isLoadingDashboard, dashboardError }
+ * Dashboard được fetch ở đây (1 lần mỗi khi đổi route) để dùng chung cho
+ * chấm đỏ ở chuông và HomePage.
  */
 export default function AppShell() {
   const { themeKey } = useTheme();
@@ -75,6 +48,11 @@ export default function AppShell() {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // --- Dashboard (dùng chung với HomePage) ---
+  const [dashboard, setDashboard] = useState(null);
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [dashboardError, setDashboardError] = useState(null);
 
   // --- Đăng xuất ---
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -108,8 +86,31 @@ export default function AppShell() {
     loadProfile();
   }, [loadProfile]);
 
-  // Đăng xuất: logout() tự xóa accessToken + username trong localStorage,
-  // kể cả khi API lỗi -> luôn chuyển về trang đăng nhập.
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchMyDashboard()
+      .then((data) => {
+        if (cancelled) return;
+        setDashboard(data);
+        setDashboardError(null);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setDashboardError(err.message ?? "정보를 불러오지 못했습니다");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingDashboard(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  const hasAlerts = (dashboard?.week?.alerts?.length ?? 0) > 0;
+
+  // logout() tự xóa token trong localStorage, kể cả khi API lỗi
   const handleLogout = useCallback(async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
@@ -217,6 +218,15 @@ export default function AppShell() {
     );
   }
 
+  const menuNav = (
+    <nav className={navPanelClass}>
+      <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9a9189]">
+        메뉴
+      </p>
+      {renderMenu()}
+    </nav>
+  );
+
   return (
     <ThemeScope themeKey={themeKey}>
       <div
@@ -258,13 +268,19 @@ export default function AppShell() {
             <div className="ml-auto flex items-center gap-3">
               <button
                 type="button"
+                onClick={() =>
+                  navigate("/home", { state: { scrollTo: "todo" } })
+                }
+                aria-label="알림"
                 className="relative grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white/70 text-[#2a2118] hover:bg-white transition-colors"
               >
                 <Icon.bell className="h-4.5 w-4.5" />
-                <span
-                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2"
-                  style={{ "--tw-ring-color": PAGE_BG }}
-                />
+                {hasAlerts && (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2"
+                    style={{ "--tw-ring-color": PAGE_BG }}
+                  />
+                )}
               </button>
               <div className="flex items-center gap-2 rounded-full border border-black/10 bg-white/70 py-1 pl-1 pr-1.5">
                 {user.avatarUrl && !avatarFailed ? (
@@ -348,12 +364,7 @@ export default function AppShell() {
           </div>
           <div className="h-[calc(100%-4rem)] space-y-4 overflow-y-auto p-4">
             {sidebarTop}
-            <nav className={navPanelClass}>
-              <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9a9189]">
-                메뉴
-              </p>
-              {renderMenu()}
-            </nav>
+            {menuNav}
           </div>
         </div>
 
@@ -363,18 +374,19 @@ export default function AppShell() {
           <aside className="hidden w-60 shrink-0 lg:block">
             <div className="sticky top-24 space-y-4">
               {sidebarTop}
-
-              <nav className={navPanelClass}>
-                <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#9a9189]">
-                  메뉴
-                </p>
-                {renderMenu()}
-              </nav>
+              {menuNav}
             </div>
           </aside>
 
           {/* ============ NỘI DUNG CỦA TỪNG PAGE ============ */}
-          <Outlet context={{ refreshProfile: loadProfile }} />
+          <Outlet
+            context={{
+              refreshProfile: loadProfile,
+              dashboard,
+              isLoadingDashboard,
+              dashboardError,
+            }}
+          />
         </div>
       </div>
     </ThemeScope>
